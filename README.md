@@ -166,6 +166,8 @@ veridaqHQ/
 
 ## Getting Started
 
+For local startup, testnet deployment, storage maintenance and the release checklist, see the [Operations Runbook](docs/OPERATIONS_RUNBOOK.md).
+
 ### Prerequisites
 
 | Tool           | Version       | Purpose                              |
