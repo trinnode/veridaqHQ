@@ -219,10 +219,7 @@ fn test_withdrawals_reject_zero_or_negative_amounts() {
     let zero = core.try_withdraw_inst(&admin, &inst_id, &0i128);
     assert_eq!(zero.err().unwrap().unwrap(), CoreError::InvalidAmount);
     let negative = core.try_withdraw_admin(&admin, &(-1i128));
-    assert_eq!(
-        negative.err().unwrap().unwrap(),
-        CoreError::InvalidAmount
-    );
+    assert_eq!(negative.err().unwrap().unwrap(), CoreError::InvalidAmount);
 }
 
 #[test]
