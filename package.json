@@ -25,6 +25,7 @@
     "db:reset": "pnpm --filter veridaq-backend db:reset",
     "circuit:compile": "pnpm --filter veridaq-circuits compile",
     "circuit:setup": "pnpm --filter veridaq-circuits setup",
+    "deploy:testnet": "bash scripts/deploy-testnet.sh",
     "prepare": "husky"
   },
   "devDependencies": {
