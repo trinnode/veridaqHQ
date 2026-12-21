@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
 set -Eeuo pipefail
+umask 077
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 cd "$ROOT"
@@ -51,6 +52,7 @@ replace_placeholder ENCRYPTION_KEY "$(openssl rand -hex 32)" "replace_with"
 
 # Prisma runs from the backend workspace; keep its local env file in sync.
 cp .env backend/.env
+chmod 600 .env backend/.env
 
 load_env_value() {
   local key="$1"
