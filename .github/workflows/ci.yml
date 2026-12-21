@@ -51,9 +51,16 @@ jobs:
     env:
       DATABASE_URL: postgresql://veridaq:veridaq_test@localhost:5432/veridaq_test
       REDIS_URL: redis://localhost:6379
+      FRONTEND_URL: http://localhost:3000
+      BACKEND_URL: http://localhost:4000
+      STELLAR_RPC_URL: https://soroban-testnet.stellar.org
+      STELLAR_NETWORK_PASSPHRASE: Test SDF Network ; September 2015
+      CIRCUIT_ZKEY_PATH: circuits/build/credential_final.zkey
+      CIRCUIT_WASM_PATH: circuits/build/credential_js/credential.wasm
       JWT_SECRET: ci_test_jwt_secret_not_used_in_production
       REFRESH_SECRET: ci_test_refresh_secret_not_used_in_production
       ENCRYPTION_KEY: 0000000000000000000000000000000000000000000000000000000000000000
+      USE_MOCK_BLOCKCHAIN: "true"
     steps:
       - uses: actions/checkout@v4
       - uses: pnpm/action-setup@v4
