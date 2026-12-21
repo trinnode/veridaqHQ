@@ -62,6 +62,20 @@ pub enum VkKey {
 #[contract]
 pub struct Groth16Verifier;
 
+const TTL_THRESHOLD: u32 = 30 * 17_280;
+
+fn bump_instance_ttl(env: &Env) {
+    let max_ttl = env.storage().max_ttl();
+    env.storage().instance().extend_ttl(TTL_THRESHOLD, max_ttl);
+}
+
+fn bump_persistent_ttl(env: &Env, key: &VkKey) {
+    let max_ttl = env.storage().max_ttl();
+    env.storage()
+        .persistent()
+        .extend_ttl(key, TTL_THRESHOLD, max_ttl);
+}
+
 // Contract entrypoints are part of the on-chain ABI. Folding their arguments
 // into a struct would change every deployed client's call encoding, so the
 // argument-count lint is not actionable here.
@@ -74,6 +88,7 @@ impl Groth16Verifier {
         }
         admin.require_auth();
         env.storage().instance().set(&VkKey::Admin, &admin);
+        bump_instance_ttl(&env);
     }
 
     pub fn register_vk(
@@ -82,6 +97,7 @@ impl Groth16Verifier {
         vk_hash: BytesN<32>,
         vk: VerificationKey,
     ) -> Result<(), VerifierError> {
+        bump_instance_ttl(&env);
         let admin: Address = env
             .storage()
             .instance()
@@ -91,7 +107,8 @@ impl Groth16Verifier {
         if caller != admin {
             return Err(VerifierError::MalformedVerifyingKey);
         }
-        env.storage().persistent().set(&VkKey::Vk(vk_hash), &vk);
+        env.storage().persistent().set(&VkKey::Vk(vk_hash.clone()), &vk);
+        bump_persistent_ttl(&env, &VkKey::Vk(vk_hash));
         Ok(())
     }
 
@@ -108,6 +125,7 @@ impl Groth16Verifier {
         delta: BytesN<128>,
         ic: Vec<BytesN<64>>,
     ) -> Result<(), VerifierError> {
+        bump_instance_ttl(&env);
         let admin: Address = env
             .storage()
             .instance()
@@ -131,19 +149,30 @@ impl Groth16Verifier {
                 v
             },
         };
-        env.storage().persistent().set(&VkKey::Vk(vk_hash), &vk);
+        env.storage().persistent().set(&VkKey::Vk(vk_hash.clone()), &vk);
+        bump_persistent_ttl(&env, &VkKey::Vk(vk_hash));
         Ok(())
     }
 
     pub fn is_vk_registered(env: Env, vk_hash: BytesN<32>) -> bool {
-        env.storage().persistent().has(&VkKey::Vk(vk_hash))
+        bump_instance_ttl(&env);
+        let key = VkKey::Vk(vk_hash);
+        let exists = env.storage().persistent().has(&key);
+        if exists {
+            bump_persistent_ttl(&env, &key);
+        }
+        exists
     }
 
     pub fn get_vk(env: Env, vk_hash: BytesN<32>) -> Result<VerificationKey, VerifierError> {
-        env.storage()
+        bump_instance_ttl(&env);
+        let key = VkKey::Vk(vk_hash);
+        let vk = env.storage()
             .persistent()
-            .get(&VkKey::Vk(vk_hash))
-            .ok_or(VerifierError::MalformedVerifyingKey)
+            .get(&key)
+            .ok_or(VerifierError::MalformedVerifyingKey)?;
+        bump_persistent_ttl(&env, &key);
+        Ok(vk)
     }
 
     pub fn verify(
@@ -152,11 +181,14 @@ impl Groth16Verifier {
         proof: Proof,
         public_signals: Vec<Bn254Fr>,
     ) -> Result<bool, VerifierError> {
+        bump_instance_ttl(&env);
+        let key = VkKey::Vk(vk_hash);
         let vk: VerificationKey = env
             .storage()
             .persistent()
-            .get(&VkKey::Vk(vk_hash))
+            .get(&key)
             .ok_or(VerifierError::MalformedVerifyingKey)?;
+        bump_persistent_ttl(&env, &key);
         if public_signals.len() + 1 != vk.ic.len() {
             return Err(VerifierError::PublicSignalCountMismatch);
         }
@@ -187,6 +219,7 @@ impl Groth16Verifier {
         c_bytes: BytesN<64>,
         public_signal_bytes: Vec<BytesN<32>>,
     ) -> Result<bool, VerifierError> {
+        bump_instance_ttl(&env);
         let vk: VerificationKey = env
             .storage()
             .persistent()
