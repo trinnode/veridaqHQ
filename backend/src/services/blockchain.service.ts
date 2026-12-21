@@ -382,6 +382,7 @@ export class BlockchainService {
   // ── Veridaq Core — Verification ───────────────────────────────────────────
 
   async requestVerification(
+    employerAddress: string,
     institutionId: string,
     nullifier: string,
     claimType: number,
@@ -406,6 +407,7 @@ export class BlockchainService {
       "request_verification",
       [
         scvAddress(this.source!),
+        scvAddress(employerAddress),
         scvBytes32(institutionId),
         scvBytes32(nullifier),
         scvU32(claimType),
