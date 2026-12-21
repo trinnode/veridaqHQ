@@ -26,6 +26,7 @@ pub enum CoreError {
     InvalidAmount = 12,
     InvalidClaim = 13,
     BatchTooLarge = 14,
+    InvalidCredential = 15,
 }
 
 #[derive(Clone, Debug, Eq, PartialEq)]
@@ -209,14 +210,17 @@ impl VeridaqCore {
         institution_id: BytesN<32>,
         commitments: Vec<BytesN<32>>,
         nullifiers: Vec<BytesN<32>>,
-        graduation_year: u32,
-        degree_type_code: u32,
+        graduation_years: Vec<u32>,
+        degree_type_codes: Vec<u32>,
     ) -> Result<u32, CoreError> {
         bump_instance_ttl(&env);
         if commitments.is_empty() {
             return Err(CoreError::EmptyBatch);
         }
-        if commitments.len() != nullifiers.len() {
+        if commitments.len() != nullifiers.len()
+            || commitments.len() != graduation_years.len()
+            || commitments.len() != degree_type_codes.len()
+        {
             return Err(CoreError::ArrayLengthMismatch);
         }
         caller.require_auth();
@@ -253,6 +257,12 @@ impl VeridaqCore {
         for i in 0..count {
             let n = nullifiers.get(i).unwrap();
             let c = commitments.get(i).unwrap();
+            let graduation_year = graduation_years.get(i).unwrap();
+            let degree_type_code = degree_type_codes.get(i).unwrap();
+
+            if graduation_year < 1960 || graduation_year > 2030 {
+                return Err(CoreError::InvalidCredential);
+            }
             if env.storage().persistent().has(&DataKey::Record(n.clone())) {
                 return Err(CoreError::AlreadyRegistered);
             }
@@ -270,14 +280,15 @@ impl VeridaqCore {
             bump_persistent_ttl(&env, &DataKey::Record(n.clone()));
         }
 
-        let t: u32 = env
+        let total: u32 = env
             .storage()
             .instance()
             .get(&DataKey::TotalCreds)
             .unwrap_or(0);
         env.storage()
             .instance()
-            .set(&DataKey::TotalCreds, &(t + count));
+            .set(&DataKey::TotalCreds, &(total + count));
+
         Ok(count)
     }
 
