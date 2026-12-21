@@ -14,16 +14,34 @@ command -v openssl >/dev/null 2>&1 || fail "OpenSSL is required to generate loca
 docker compose version >/dev/null 2>&1 || fail "Docker Compose v2 is required."
 node -e 'const major=Number(process.versions.node.split(".")[0]); if(major<22) process.exit(1)' || fail "Node.js 22 or newer is required."
 
+set_env_value() {
+  local key="$1" value="$2" tmp
+  tmp="$(mktemp)"
+  awk -v key="$key" -v value="$value" '
+    BEGIN { found = 0 }
+    index($0, key "=") == 1 {
+      print key "=" value
+      found = 1
+      next
+    }
+    { print }
+    END {
+      if (!found) print key "=" value
+    }
+  ' .env > "$tmp"
+  mv "$tmp" .env
+}
+
 if [[ ! -f .env ]]; then
   log "Creating .env from .env.example (local mock-chain mode)."
   cp .env.example .env
-  sed -i 's/^USE_MOCK_BLOCKCHAIN=.*/USE_MOCK_BLOCKCHAIN=true/' .env
+  set_env_value USE_MOCK_BLOCKCHAIN true
 fi
 
 replace_placeholder() {
   local key="$1" value="$2" marker="$3"
   if grep -qE "^$key=$marker" .env; then
-    sed -i "s|^$key=.*|$key=$value|" .env
+    set_env_value "$key" "$value"
   fi
 }
 
