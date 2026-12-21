@@ -77,6 +77,7 @@ export class BlockchainService {
   }
 
   async requestVerification(
+    _employerAddress: string,
     _institutionId: string,
     _nullifier: string,
     _claimType: number,
