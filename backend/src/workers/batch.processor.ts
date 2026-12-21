@@ -219,46 +219,61 @@ async function processJob(job: Job<BatchJobData>) {
   }
 
   const bSvc = new BlockchainService()
-  let txRef: `0x${string}` | undefined
+  const txHashes: string[] = []
 
   try {
-    const commitments = credentials.map((c) => c.commitment as `0x${string}`)
-    const nullifiers = credentials.map((c) => c.nullifier as `0x${string}`)
-    txRef = `0x${createHash("sha256").update(batch.id).digest("hex")}` as `0x${string}`
+    const onChainBatchSize = 25
+    for (let offset = 0; offset < credentials.length; offset += onChainBatchSize) {
+      const chunk = credentials.slice(offset, offset + onChainBatchSize)
+      const directResult = await bSvc.registerBatch(
+        institution.onChainId,
+        chunk.map((credential) => credential.commitment as `0x${string}`),
+        chunk.map((credential) => credential.nullifier as `0x${string}`),
+        chunk.map((credential) => credential.graduationYear),
+        chunk.map(() => batch.degreeTypeCode)
+      )
+      txHashes.push(directResult.txHash)
 
-    const directResult = await bSvc.registerBatch(
-      institution.onChainId,
-      commitments,
-      nullifiers,
-      credentials.map((credential) => credential.graduationYear),
-      credentials.map(() => batch.degreeTypeCode)
-    )
-    const txHash = directResult.txHash
+      // Persist progress after every transaction so partial batches can be retried.
+      await prisma.batch.update({
+        where: { id: batch.id },
+        data: {
+          txHash: txHashes[0],
+          txHashes,
+        },
+      })
+    }
 
     await prisma.batch.update({
       where: { id: batch.id },
       data: {
         status: "CONFIRMED",
         confirmedAt: new Date(),
-        txHash: txHash,
+        txHash: txHashes[0] ?? null,
+        txHashes,
       },
     })
   } catch (error: unknown) {
     const message = error instanceof Error ? error.message : "Unknown blockchain error"
-    log.error({ err: error, batchId: batch.id }, "Soroban batch registration failed")
+    log.error(
+      { err: error, batchId: batch.id, completedTransactions: txHashes.length },
+      "Soroban batch registration failed"
+    )
 
     const details = {
       row: 0,
       error: "Blockchain registration failed: " + message,
-      txRef,
+      completedTransactions: txHashes.length,
+      txHashes,
     }
-
     const errorReport = [...errors, details]
 
     await prisma.batch.update({
       where: { id: batch.id },
       data: {
         status: "FAILED",
+        txHash: txHashes[0] ?? null,
+        txHashes,
         errorReport,
       },
     })
