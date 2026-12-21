@@ -97,6 +97,24 @@ fn test_register_batch() {
 }
 
 #[test]
+fn test_non_institution_wallet_cannot_register_batch() {
+    let (env, core, _admin, inst_id, _xlm) = setup();
+    let imposter = Address::generate(&env);
+    let commitment = BytesN::from_array(&env, &[11u8; 32]);
+    let nullifier = BytesN::from_array(&env, &[21u8; 32]);
+
+    let result = core.try_register_batch(
+        &imposter,
+        &inst_id,
+        &vec![&env, commitment],
+        &vec![&env, nullifier],
+        &2025u32,
+        &1u32,
+    );
+    assert_eq!(result.err().unwrap().unwrap(), CoreError::Unauthorized);
+}
+
+#[test]
 fn test_register_and_revoke() {
     let (env, core, admin, inst_id, _xlm) = setup();
     let c = BytesN::from_array(&env, &[10u8; 32]);
