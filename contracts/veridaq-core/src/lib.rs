@@ -24,6 +24,7 @@ pub enum CoreError {
     ProofVerificationFailed = 10,
     NotFound = 11,
     InvalidAmount = 12,
+    InvalidClaim = 13,
 }
 
 #[derive(Clone, Debug, Eq, PartialEq)]
@@ -600,6 +601,15 @@ impl VeridaqCore {
         bump_persistent_ttl(&env, &DataKey::Record(nullifier.clone()));
         if credential.institution_id != institution_id {
             return Err(CoreError::CredentialNotFound);
+        }
+        // Claim 6 is manual-review only. The circuit supports claims 1-5;
+        // threshold is meaningful only for the CGPA predicate (claim 5).
+        if claim_type < 1
+            || claim_type > 5
+            || (claim_type == 5 && (threshold == 0 || threshold > 500))
+            || (claim_type != 5 && threshold != 0)
+        {
+            return Err(CoreError::InvalidClaim);
         }
         let mut expected_claim = [0u8; 32];
         expected_claim[28..].copy_from_slice(&claim_type.to_be_bytes());
