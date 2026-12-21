@@ -242,7 +242,7 @@ async function processJob(job: Job<BatchJobData>) {
         chunk.map((credential) => credential.graduationYear),
         chunk.map(() => batch.degreeTypeCode)
       )
-      txHashes.push(directResult.txHash)
+      if (directResult.txHash) txHashes.push(directResult.txHash)
 
       // Persist progress after every transaction so partial batches can be retried.
       await prisma.batch.update({
@@ -257,7 +257,7 @@ async function processJob(job: Job<BatchJobData>) {
     await prisma.batch.update({
       where: { id: batch.id },
       data: {
-        status: "CONFIRMED",
+        status: process.env.USE_MOCK_BLOCKCHAIN === "true" ? "SIMULATED" : "CONFIRMED",
         confirmedAt: new Date(),
         txHash: txHashes[0] ?? null,
         txHashes,
