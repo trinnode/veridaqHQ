@@ -15,6 +15,7 @@ type CreateRequestInput = {
   claimType: number
   threshold: number
   courseName?: string
+  employerWalletAddress?: string
 }
 
 export class VerificationService {
@@ -79,6 +80,7 @@ export class VerificationService {
       where: { id: input.employerId },
     })
     if (!employer) return { error: "NOT_FOUND" as const }
+    if (!employer.walletAddress) return { error: "EMPLOYER_WALLET_MISSING" as const }
 
     const credential = await this.findCredentialByMatric(institution.id, input.matricNumber)
 
@@ -132,7 +134,8 @@ export class VerificationService {
       )
       const institutionKey = hexToField(institutionKeyHex).toString()
 
-      this.runProofGeneration(request.id, credential, institutionKey, input).catch((err) => {
+      const proofInput = { ...input, employerWalletAddress: employer.walletAddress }
+      this.runProofGeneration(request.id, credential, institutionKey, proofInput).catch((err) => {
         log.error({ err, requestId: request.id }, "Proof generation failed")
       })
     }
@@ -226,7 +229,11 @@ export class VerificationService {
       ])
       const signalAsBytes32 = (value: bigint) => "0x" + value.toString(16).padStart(64, "0")
 
+      if (!input.employerWalletAddress) {
+        throw new Error("Employer wallet address is required for on-chain verification")
+      }
       const onChainResult = await this.blockchainSvc.requestVerification(
+        input.employerWalletAddress,
         input.institutionOnChainId,
         credential.nullifier,
         input.claimType,
