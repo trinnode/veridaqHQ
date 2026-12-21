@@ -33,10 +33,10 @@ const commitment = field.toString(
     values.courseHash,
     values.graduationYear,
     values.blindingFactor,
-  ])
+  ].map(BigInt))
 )
 const nullifier = field.toString(
-  poseidon([values.matricHash, values.institutionKey])
+  poseidon([BigInt(values.matricHash), BigInt(values.institutionKey)])
 )
 
 const validInput = {
@@ -93,7 +93,7 @@ const invalidCommitment = field.toString(
     invalidClassValues.courseHash,
     invalidClassValues.graduationYear,
     invalidClassValues.blindingFactor,
-  ])
+  ].map(BigInt))
 )
 await assert.rejects(
   () =>
@@ -107,8 +107,7 @@ await assert.rejects(
       },
       wasmPath,
       zkeyPath
-    ),
-  "an unsatisfied First Class claim must not produce a proof"
+    )
 )
 
 console.info(
