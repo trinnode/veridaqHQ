@@ -84,7 +84,7 @@ async function main() {
     data: [
       {
         institutionId: inst.id,
-        label: "Programme Completion",
+        label: "Graduation year in supported range",
         claimCode: 1,
         threshold: 0,
         reviewType: autoReviewType,
