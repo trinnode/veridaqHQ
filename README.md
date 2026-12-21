@@ -76,6 +76,8 @@ The answer is Zero-Knowledge Proofs. Institutions register cryptographic commitm
 
 **Privacy boundary:** the backend currently decrypts the credential to generate the proof. This protects the student record from employers and public on-chain disclosure, but it does not provide end-to-end confidentiality from the VERIDAQ platform operator or a compromised backend.
 
+**Relayer and fee boundary:** the current backend submits verification requests using the platform admin account as the Soroban caller. The employer wallet address is used for attribution and credit tracking, but the employer does not sign the on-chain request in this backend flow. Once free credits are exhausted, the platform relayer account is the on-chain fee payer. Do not describe this as direct employer-paid XLM until an employer-signed transaction or an explicit off-chain billing flow is implemented.
+
 ---
 
 ## Architecture
