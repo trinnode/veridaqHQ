@@ -12,6 +12,7 @@ pub enum InstitutionError {
     NotActive = 3,
     Unauthorized = 4,
     BatchTooLarge = 5,
+    InvalidAmount = 6,
 }
 
 #[derive(Clone, Debug, Eq, PartialEq)]
@@ -223,8 +224,11 @@ impl InstitutionRegistry {
             .instance()
             .get(&DataKey::Admin)
             .ok_or(InstitutionError::Unauthorized)?;
-        if caller != platform_admin || amount <= 0 {
+        if caller != platform_admin {
             return Err(InstitutionError::Unauthorized);
+        }
+        if amount <= 0 || amount > i64::MAX as i128 {
+            return Err(InstitutionError::InvalidAmount);
         }
         let mut inst: Institution = env
             .storage()
@@ -232,6 +236,9 @@ impl InstitutionRegistry {
             .get(&DataKey::Institution(id.clone()))
             .ok_or(InstitutionError::NotFound)?;
         bump_persistent_ttl(&env, &DataKey::Institution(id.clone()));
+        if inst.total_earned > i128::MAX - amount {
+            return Err(InstitutionError::InvalidAmount);
+        }
         inst.total_earned += amount;
         env.storage()
             .persistent()
