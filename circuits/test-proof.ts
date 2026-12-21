@@ -69,6 +69,17 @@ assert.equal(
   "changing the public threshold must invalidate the proof"
 )
 
+const tamperedProof = JSON.parse(JSON.stringify(proof)) as typeof proof
+tamperedProof.pi_a[0] = field.toString(BigInt(proof.pi_a[0]) + 1n)
+const tamperedProofAccepted = await snarkjs.groth16
+  .verify(verificationKey, publicSignals, tamperedProof)
+  .catch(() => false)
+assert.equal(
+  tamperedProofAccepted,
+  false,
+  "changing a proof coordinate must invalidate the proof"
+)
+
 const tamperedCommitment = [...publicSignals]
 tamperedCommitment[0] = field.toString(BigInt(publicSignals[0]) + 1n)
 assert.equal(
@@ -84,6 +95,14 @@ assert.equal(
   wrongSignalCountAccepted,
   false,
   "a proof with the wrong public-signal count must be rejected"
+)
+
+await assert.rejects(() =>
+  snarkjs.groth16.fullProve(
+    { ...validInput, claimType: "6" },
+    wasmPath,
+    zkeyPath
+  )
 )
 
 const invalidClassValues = { ...values, classification: "2" }
