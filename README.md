@@ -343,17 +343,18 @@ These are development seed accounts for a local or isolated test database only. 
 1. Login as **institution** (`futminna@veridaq.xyz` / `Inst@2026!`)
 2. Go to **Batches** → **Upload**
 3. Download the template, fill in student rows, upload
-4. The worker processes the file and calls `register_batch` on Soroban
-5. Status changes to **CONFIRMED** with a real testnet transaction hash
-6. View the tx on https://stellar.expert/explorer/testnet/tx/{txHash}
+4. The worker validates each row, creates credential commitments and registers records through the Soroban core contract.
+5. Large uploads are split into transactions of up to 25 credentials. The batch page lists every transaction hash.
+6. Open each transaction on [Stellar Expert Testnet](https://stellar.expert/explorer/testnet).
 
 ### Testing the Verification Flow
 
 1. Login as **employer** (`firstbank@veridaq.xyz` / `Emp@2026!`)
-2. Go to **Verify** — submit institution, matric number, claim type, threshold
-3. Backend generates a Groth16 proof and calls the Soroban verifier
-4. Result shows **VERIFIED** or **CLAIM_NOT_SATISFIED**
-5. Click **Download PDF report** to get a signed PDF verification certificate
+2. Go to **Verify** — submit institution, matric number, claim type and threshold
+3. The backend checks revocation status, generates a Groth16 proof and submits it through the Soroban core contract.
+4. The core binds the public signals to the stored commitment, institution, claim and threshold, checks revocation and calls the Groth16 verifier.
+5. Result shows **VERIFIED** or **CLAIM_NOT_SATISFIED**. RPC failures are reported as unavailable, never as successful verification.
+6. Click **Download PDF report** to get the verification certificate.
 
 ### Testing the Credits Purchase Flow
 
