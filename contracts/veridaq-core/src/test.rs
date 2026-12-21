@@ -272,8 +272,16 @@ fn test_revoke_reverts_not_found() {
 #[test]
 fn test_register_batch_reverts_empty() {
     let (env, core, admin, inst_id, _xlm) = setup();
-    let empty = vec![&env];
-    let result = core.try_register_batch(&admin, &inst_id, &empty, &empty, &empty, &empty);
+    let empty_bytes = vec![&env];
+    let empty_numbers = vec![&env];
+    let result = core.try_register_batch(
+        &admin,
+        &inst_id,
+        &empty_bytes,
+        &empty_bytes,
+        &empty_numbers,
+        &empty_numbers,
+    );
     assert_eq!(result.err().unwrap().unwrap(), CoreError::EmptyBatch);
 }
 
