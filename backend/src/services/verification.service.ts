@@ -90,7 +90,10 @@ export class VerificationService {
       const revoked = await this.blockchainSvc.isRevoked(credential.nullifier)
       if (revoked) return { error: "REVOKED" as const }
     } catch (err) {
-      log.error({ err }, "Failed to check on-chain revocation status")
+      // A failed RPC lookup is not evidence that a credential is valid.
+      // Stop before creating a verification request or generating a proof.
+      log.error({ err, credentialId: credential.id }, "On-chain revocation status unavailable")
+      return { error: "BLOCKCHAIN_UNAVAILABLE" as const }
     }
 
     const claimDef = await this.prisma.claimDefinition.findFirst({
