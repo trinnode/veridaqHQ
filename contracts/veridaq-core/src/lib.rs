@@ -187,11 +187,6 @@ impl VeridaqCore {
             return Err(CoreError::Unauthorized);
         }
 
-        let reg: Address = env
-            .storage()
-            .instance()
-            .get(&DataKey::InstReg)
-            .ok_or(CoreError::NotFound)?;
         let active: bool = env.invoke_contract(
             &reg,
             &Symbol::new(&env, "is_active"),
