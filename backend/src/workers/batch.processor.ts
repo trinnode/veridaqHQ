@@ -1,7 +1,6 @@
 import { Prisma, PrismaClient } from "@prisma/client"
 import { Job, Worker } from "bullmq"
 import { buildPoseidon } from "circomlibjs"
-import { createHash } from "crypto"
 import ExcelJS from "exceljs"
 import pino from "pino"
 import { Readable } from "stream"
