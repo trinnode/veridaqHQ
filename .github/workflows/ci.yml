@@ -90,6 +90,25 @@ jobs:
       - run: pnpm build:backend
       - run: pnpm build:frontend
 
+  test-circuit:
+    name: Groth16 Circuit Tests
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 9.15.4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+      - name: Install Circom compiler
+        run: npm install --global circom2@0.2.22
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm circuit:compile
+      - run: pnpm circuit:setup
+      - run: pnpm circuit:test
+
   test-contracts:
     name: Contract Tests
     runs-on: ubuntu-latest
