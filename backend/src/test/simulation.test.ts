@@ -23,7 +23,18 @@ import { BlockchainService } from "./mocks/blockchain.service.js"
 
 vi.mock("../services/proof.service.js", () => ({
   ProofService: class {
-    async generateProof() {
+    async generateProof(
+      _encryptedData: string,
+      _encryptedIv: string,
+      _encryptedTag: string,
+      _institutionKey: string,
+      publicInputs: {
+        commitment: string
+        nullifier: string
+        claimType: number
+        threshold: number
+      }
+    ) {
       return {
         proof: {
           pi_a: ["1", "2"],
@@ -33,7 +44,12 @@ vi.mock("../services/proof.service.js", () => ({
           ],
           pi_c: ["7", "8"],
         },
-        publicSignals: ["1", "2", "3", "4"],
+        publicSignals: [
+          BigInt(publicInputs.commitment).toString(),
+          BigInt(publicInputs.nullifier).toString(),
+          String(publicInputs.claimType),
+          String(publicInputs.threshold),
+        ],
       }
     }
     async verifyProofLocally() {
