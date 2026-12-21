@@ -86,7 +86,7 @@ The platform consists of four main components:
 Three Rust contracts work together: the institution registry stores institution identities and wallet authority; the VERIDAQ core registry stores credential commitments, revocations, verification requests and fee accounting; and the Groth16 verifier stores the verification key and checks proofs with four public signals: commitment, nullifier, claim type and threshold. The core contract binds those public signals to the stored credential before it invokes the verifier.
 
 **Zero-Knowledge Circuit (Circom)**
-A Circom 2 circuit that currently supports six claim codes: graduation-year range, minimum Lower Second classification, minimum Upper Second classification, First Class classification, minimum CGPA, and a non-zero course-hash check. The sixth predicate does not compare the course hash with an employer-supplied course, and the circuit does not currently prove institution accreditation or cumulative credits. Course-specific requests therefore remain manual-review claims in the application. The circuit uses Poseidon hashing and produces Groth16 proofs via SnarkJS.
+A Circom 2 circuit that supports five automatic claim codes: graduation-year range, minimum Lower Second classification, minimum Upper Second classification, First Class classification, and minimum CGPA. Course-specific claim code 6 is manual-review only and has no automatic circuit predicate. The circuit does not currently prove institution accreditation or cumulative credits. The circuit uses Poseidon hashing and produces Groth16 proofs via SnarkJS.
 
 **Backend (Fastify)**
 A Node.js API built with Fastify 5 that orchestrates the entire verification flow. It handles institution and employer management, batch credential uploads, proof generation, on-chain verification, and billing. Uses Prisma ORM with PostgreSQL and BullMQ for background job processing.
@@ -98,7 +98,7 @@ Three separate portals for institutions, employers, and platform administrators.
 
 ## Current Claim Coverage
 
-The claim labels shown by the application must not be interpreted as broader proofs than the circuit implements. In particular, the current circuit does not prove accreditation or accumulated credits, and claim code 6 only checks that a course hash is non-zero. Course-specific verification is routed to manual institution review. These limitations are documented deliberately so that users and judges can distinguish implemented cryptographic guarantees from planned functionality.
+The claim labels shown by the application must not be interpreted as broader proofs than the circuit implements. The circuit does not prove degree completion from a graduation year alone, institution accreditation or accumulated credits. Course-specific claim code 6 is routed to manual institution review and is rejected by the automatic on-chain verification entrypoint. These limitations distinguish implemented cryptographic guarantees from planned functionality.
 
 ---
 
