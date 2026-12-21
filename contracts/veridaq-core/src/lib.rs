@@ -217,6 +217,9 @@ impl VeridaqCore {
         if commitments.is_empty() {
             return Err(CoreError::EmptyBatch);
         }
+        if commitments.len() > 25 {
+            return Err(CoreError::BatchTooLarge);
+        }
         if commitments.len() != nullifiers.len()
             || commitments.len() != graduation_years.len()
             || commitments.len() != degree_type_codes.len()
@@ -254,6 +257,7 @@ impl VeridaqCore {
         }
 
         let count = commitments.len();
+        let mut newly_registered = 0u32;
         for i in 0..count {
             let n = nullifiers.get(i).unwrap();
             let c = commitments.get(i).unwrap();
@@ -263,11 +267,22 @@ impl VeridaqCore {
             if graduation_year < 1960 || graduation_year > 2030 {
                 return Err(CoreError::InvalidCredential);
             }
-            if env.storage().persistent().has(&DataKey::Record(n.clone())) {
-                return Err(CoreError::AlreadyRegistered);
+
+            let record_key = DataKey::Record(n.clone());
+            if let Some(existing) = env.storage().persistent().get::<_, CredentialRecord>(&record_key) {
+                bump_persistent_ttl(&env, &record_key);
+                if existing.commitment != c
+                    || existing.institution_id != institution_id
+                    || existing.graduation_year != graduation_year
+                    || existing.degree_type_code != degree_type_code
+                {
+                    return Err(CoreError::AlreadyRegistered);
+                }
+                continue;
             }
+
             env.storage().persistent().set(
-                &DataKey::Record(n.clone()),
+                &record_key,
                 &CredentialRecord {
                     commitment: c,
                     nullifier: n.clone(),
@@ -277,7 +292,8 @@ impl VeridaqCore {
                     registered_at: env.ledger().timestamp(),
                 },
             );
-            bump_persistent_ttl(&env, &DataKey::Record(n.clone()));
+            bump_persistent_ttl(&env, &record_key);
+            newly_registered += 1;
         }
 
         let total: u32 = env
@@ -287,9 +303,9 @@ impl VeridaqCore {
             .unwrap_or(0);
         env.storage()
             .instance()
-            .set(&DataKey::TotalCreds, &(total + count));
+            .set(&DataKey::TotalCreds, &(total + newly_registered));
 
-        Ok(count)
+        Ok(newly_registered)
     }
 
     pub fn get_record(env: Env, nullifier: BytesN<32>) -> Result<CredentialRecord, CoreError> {
