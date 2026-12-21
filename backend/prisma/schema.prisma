@@ -192,8 +192,10 @@ model Batch {
   institutionId  String
   institution    Institution @relation(fields: [institutionId], references: [id])
   status         BatchStatus @default(PENDING)
-  // On-chain transaction hash once confirmed
+  // First on-chain transaction hash, retained for existing clients
   txHash         String?
+  // All transaction hashes when a large batch is split across Soroban transactions
+  txHashes       Json?
   // The bytes32 txRef passed to the CredentialRegistry for event matching
   txRef          String?     @unique
   studentCount   Int
