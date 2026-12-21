@@ -22,8 +22,8 @@ export class BlockchainService {
     _institutionId: string,
     _commitments: string[],
     _nullifiers: string[],
-    _graduationYear: number,
-    _degreeTypeCode: number,
+    _graduationYears: number[],
+    _degreeTypeCodes: number[],
     _txRef?: string
   ): Promise<{ txHash: string }> {
     return { txHash: "mock-tx-hash" }
