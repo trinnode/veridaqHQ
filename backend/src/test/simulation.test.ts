@@ -810,10 +810,10 @@ describe("Edge Cases & Error Handling", () => {
       expect(result).toBe(true)
     })
 
-    it("mock always returns mock-tx-hash for registerBatch", async () => {
+    it("mock registerBatch does not fabricate a Stellar transaction hash", async () => {
       const mock = new BlockchainService()
-      const result = await mock.registerBatch("inst-1", ["c1"], ["n1"], 2024, 1, "tx-ref")
-      expect(result.txHash).toBe("mock-tx-hash")
+      const result = await mock.registerBatch("inst-1", ["c1"], ["n1"], [2024], [1])
+      expect(result.txHash).toBe("")
     })
 
     it("mock getBalance returns 10000 XLM in stroops", async () => {
