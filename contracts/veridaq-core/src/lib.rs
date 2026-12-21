@@ -391,7 +391,7 @@ impl VeridaqCore {
             .instance()
             .get(&DataKey::FeeCfg)
             .ok_or(CoreError::NotFound)?;
-        if fee <= 0 {
+        if fee <= 0 || fee > i64::MAX as i128 {
             return Err(CoreError::InvalidAmount);
         }
         c.verification_fee = fee;
@@ -430,7 +430,7 @@ impl VeridaqCore {
     ) -> Result<(), CoreError> {
         bump_instance_ttl(&env);
         caller.require_auth();
-        if amt <= 0 {
+        if amt <= 0 || amt > i64::MAX as i128 {
             return Err(CoreError::InvalidAmount);
         }
         let reg: Address = env
@@ -484,7 +484,7 @@ impl VeridaqCore {
         if caller != admin {
             return Err(CoreError::Unauthorized);
         }
-        if amt <= 0 {
+        if amt <= 0 || amt > i64::MAX as i128 {
             return Err(CoreError::InvalidAmount);
         }
         let bal: i128 = env
