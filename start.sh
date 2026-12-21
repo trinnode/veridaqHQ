@@ -57,7 +57,7 @@ log "Installing workspace dependencies."
 pnpm install --frozen-lockfile
 
 log "Starting PostgreSQL and Redis."
-docker compose up -d --wait
+docker compose up -d --wait postgres redis
 
 log "Generating Prisma client and applying the local schema."
 pnpm db:generate
