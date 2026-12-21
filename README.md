@@ -117,27 +117,30 @@ The claim labels shown by the application must not be interpreted as broader pro
 2. Backend looks up the credential by matriculation number
 3. Decrypts the credential data using the institution's stored secret key
 4. Generates a Groth16 proof via SnarkJS fullProve using the circuit
-5. Submits the proof to the Soroban verifier contract on Stellar testnet
-6. If the proof verifies, the result is stored as VERIFIED
-7. Both institution and employer can see the verification result
+5. Checks that the Groth16 public signals match the credential and requested claim
+6. Submits the proof through the Soroban core registry, which checks the stored credential, institution, revocation state and verifier result
+7. Stores the result, transaction hash and completion status for the employer
 
 ---
 
 ## Repository Layout
 
-```
-veridaq/
-  packages/
-    contracts/          Soroban Rust contract
-    circuits/           Circom 2 circuit
-    backend/            Fastify API
-    frontend/           Next.js App Router
-    extension/          Chrome extension
+```text
+veridaqHQ/
+  contracts/            Soroban Rust workspace
+  circuits/             Circom 2 circuit and proving scripts
+  backend/              Fastify API, Prisma schema and tests
+  frontend/             Next.js App Router
+  extension/            Chrome extension
+  scripts/              Testnet deployment and initialization
   docker-compose.yml
   package.json
+  start.sh
 ```
 
 ---
+
+## Tech Stack---
 
 ## Tech Stack
 
@@ -194,8 +197,8 @@ To start the services manually instead, use the commands below:
 #### Step 1 — Clone & Install
 
 ```bash
-git clone git@github.com:official-veridaq/veridaqHQ.git
-cd veridaq
+git clone https://github.com/official-veridaq/veridaqHQ.git
+cd veridaqHQ
 pnpm install
 ```
 
@@ -212,44 +215,27 @@ docker compose ps          # Both postgres + redis should show "healthy"
 cp .env.example .env
 ```
 
-Fill in the following variables in `.env`:
+Set the required application secrets and the testnet signer in `.env`:
 
-| Variable                    | Value / How to Get                  |
-| --------------------------- | ----------------------------------- |
-| `JWT_SECRET`                | `openssl rand -base64 64`           |
-| `REFRESH_SECRET`            | `openssl rand -base64 64`           |
-| `ENCRYPTION_KEY`            | `openssl rand -hex 32`              |
-| `USE_MOCK_BLOCKCHAIN`       | `false`                             |
-| `PLATFORM_ADMIN_SECRET_KEY` | Your Stellar secret key (see below) |
-| `PLATFORM_ADMIN_PUBLIC_KEY` | Corresponding public key            |
+| Variable | Value |
+| --- | --- |
+| `JWT_SECRET` | `openssl rand -base64 64` |
+| `REFRESH_SECRET` | `openssl rand -base64 64` |
+| `ENCRYPTION_KEY` | `openssl rand -hex 32` |
+| `USE_MOCK_BLOCKCHAIN` | `false` |
+| `PLATFORM_ADMIN_SECRET_KEY` | Testnet Stellar secret key |
+| `PLATFORM_ADMIN_PUBLIC_KEY` | Matching public key |
+| `STELLAR_SOURCE_ACCOUNT` | Stellar CLI identity name, default `veridaq-admin` |
 
-**Generate a Stellar admin keypair:**
-
-```bash
-stellar keys generate veridaq-admin
-stellar keys show veridaq-admin
-# Copy the secret key → PLATFORM_ADMIN_SECRET_KEY
-# Copy the public key  → PLATFORM_ADMIN_PUBLIC_KEY
-```
-
-Or derive from an existing 24-word mnemonic:
+Create a funded testnet identity:
 
 ```bash
-node -e "
-const { Keypair } = require('@stellar/stellar-sdk');
-// In production, never hardcode mnemonics — use a .env secret
-const mnemonic = 'your twenty four word mnemonic phrase goes here ...';
-const kp = Keypair.fromMnemonic(mnemonic);
-console.log('Secret:', kp.secret());
-console.log('Public:', kp.publicKey());
-"
+stellar keys generate veridaq-admin --network testnet --fund
+stellar keys address veridaq-admin
+stellar keys secret veridaq-admin
 ```
 
-**Fund the account on testnet** (needs XLM for contract fees):
-
-```bash
-curl -X POST "https://friendbot.stellar.org?addr=$(grep PLATFORM_ADMIN_PUBLIC_KEY .env | cut -d= -f2)"
-```
+Copy the secret and public key into `.env`. The deploy script checks that the CLI identity and the configured secret belong to the same account. Keep the secret key out of Git and chat.
 
 #### Step 4 — Run Database Migrations
 
@@ -260,102 +246,43 @@ pnpm db:seed
 
 The seed script creates three test accounts and prints confirmation lines.
 
-#### Step 5 — Deploy Contracts (Only If Starting Fresh)
+#### Step 5 — Compile the Circuit
 
-The following contracts have been pre-deployed on Stellar Soroban testnet with the **existing admin keypair**. If you are using a **different admin keypair**, you must redeploy them:
-
-**Institution Registry** — stores institution identities and KYC status
-**Credential Registry (Veridaq Core)** — stores credential commitments, handles batch registration, manages employer credits and verification fees
-**Groth16 Verifier** — verifies Groth16 ZK proofs on-chain
-
-```bash
-# Build WASM
-cd contracts/groth16-verifier
-cargo build --target wasm32-unknown-unknown --release
-cd ../veridaq-core
-cargo build --target wasm32-unknown-unknown --release
-cd ../institution-registry
-cargo build --target wasm32-unknown-unknown --release
-cd ../..
-
-# Deploy all three
-INST_REG=$(stellar contract deploy \
-  --wasm contracts/target/wasm32v1-none/release/institution_registry.wasm \
-  --source veridaq-admin --network testnet)
-
-CORE_REG=$(stellar contract deploy \
-  --wasm contracts/target/wasm32v1-none/release/veridaq_core.wasm \
-  --source veridaq-admin --network testnet)
-
-ZK_VER=$(stellar contract deploy \
-  --wasm contracts/target/wasm32v1-none/release/groth16_verifier.wasm \
-  --source veridaq-admin --network testnet)
-
-# Initialize each contract
-ADMIN=$(grep PLATFORM_ADMIN_PUBLIC_KEY .env | cut -d= -f2)
-
-stellar contract invoke --id $INST_REG --source veridaq-admin --network testnet -- \
-  initialize --admin $ADMIN
-
-stellar contract invoke --id $ZK_VER --source veridaq-admin --network testnet -- \
-  initialize --admin $ADMIN
-
-stellar contract invoke --id $CORE_REG --source veridaq-admin --network testnet -- \
-  initialize \
-  --admin $ADMIN \
-  --institution_registry $INST_REG \
-  --groth16_verifier $ZK_VER \
-  --verifier_vk_hash 0000000000000000000000000000000000000000000000000000000000000001 \
-  --xlm_asset $ADMIN
-
-# Fill .env with deployed IDs
-echo "
-INSTITUTION_REGISTRY_ID=$INST_REG
-CREDENTIAL_REGISTRY_ID=$CORE_REG
-REVOCATION_REGISTRY_ID=$CORE_REG
-ZK_VERIFIER_ID=$ZK_VER
-" >> .env
-```
-
-**Pre-deployed contract IDs** (current admin keypair):
-
-| Contract             | Address                                                    |
-| -------------------- | ---------------------------------------------------------- |
-| Institution Registry | `CDX674MGO7EAYPFIRGWZEXDN2JTVUT2GMSJQA5DFKGCEIIATG2MOAALW` |
-| Credential Registry  | `CD33Q52CNAQJGSDBOTSR2DYGEG4775SCLPHRGHLAXRAMAKAWRZQEDQB2` |
-| Groth16 Verifier     | `CDV5XY4N3E7NPEVHK7ZARVOYQJ4VF3VCYPR7NRX64JMGO74GHY54ZA24` |
-
-**Register the test institution on-chain** (required for batch upload):
-
-```bash
-INST_REG=CDX674MGO7EAYPFIRGWZEXDN2JTVUT2GMSJQA5DFKGCEIIATG2MOAALW
-ADMIN=$(grep PLATFORM_ADMIN_PUBLIC_KEY .env | cut -d= -f2)
-# left-padded hex of "futminna"
-INST_ID="0000000000000000000000000000000000000000000000006675746d696e6e61"
-
-stellar contract invoke --id $INST_REG --source veridaq-admin --network testnet -- \
-  register --caller $ADMIN --id $INST_ID \
-  --name "Federal University of Technology Minna" --admin_wallet $ADMIN
-```
-
-#### Step 6 — Circuit Setup (Optimistic — Uses Pre-Built Artifacts)
-
-The circuit artifacts (proving key, WASM, verification key) are gitignored.
-If they are missing, run:
+The proving and verification artifacts are generated locally and are not committed:
 
 ```bash
 pnpm circuit:compile
 pnpm circuit:setup
 ```
 
-This downloads a ~230 MB Powers of Tau file, runs phase 2 setup, and exports:
+The setup creates the proving key, witness generator and `circuits/build/verification_key.json`. The deployment script requires the verification key and registers that exact key on-chain. The current circuit must expose exactly four public signals.
 
-- `packages/circuits/build/credential_final.zkey` — proving key
-- `packages/circuits/build/credential_js/credential.wasm` — witness generator
+#### Step 6 — Deploy Fresh Soroban Contracts
 
-**Skip this step** if using mock blockchain (proof generation is not needed).
+**Do not reuse the contract IDs from older README versions.** The hardening branch changes the core contract interface and storage behaviour. The old IDs and the old placeholder verification-key hash do not represent this source.
+
+After creating the testnet identity and generating the circuit artifacts, run:
+
+```bash
+pnpm deploy:testnet
+```
+
+The script:
+
+1. Builds the three Rust contracts for `wasm32v1-none`.
+2. Deploys the institution registry, Groth16 verifier and VERIDAQ core.
+3. Resolves the testnet native XLM Stellar Asset Contract.
+4. Initializes all three contracts with the configured administrator.
+5. Registers the actual Groth16 verification key from `VERIFICATION_KEY_PATH`.
+6. Writes the new contract IDs and matching `VK_HASH` into `.env`.
+
+The script deploys new contracts; it does not migrate state from the previous contract IDs. Register each institution and synchronise its on-chain ID and admin wallet with the corresponding database record before testing batch issuance. Keep the deployment output and transaction hashes as evidence.
+
+The core contract ID is used for both `CREDENTIAL_REGISTRY_ID` and `REVOCATION_REGISTRY_ID`.
 
 ---
+
+## Running the Application---
 
 ## Running the Application
 
@@ -384,11 +311,13 @@ The frontend starts on port 3000. Three portals available:
 
 ### Default Login Credentials
 
-| Portal      | Email                 | Password    |
-| ----------- | --------------------- | ----------- |
-| Institution | futminna@veridaq.xyz  | Inst@2026!  |
-| Employer    | firstbank@veridaq.xyz | Emp@2026!   |
-| Admin       | admin@veridaq.xyz     | Admin@2026! |
+These are development seed accounts for a local or isolated test database only. The seed script refuses to create them in production unless `ALLOW_DEMO_SEED=true` is explicitly set. Never reuse these passwords for a live deployment.
+
+| Portal | Email | Password |
+| --- | --- | --- |
+| Institution | futminna@veridaq.xyz | Inst@2026! |
+| Employer | firstbank@veridaq.xyz | Emp@2026! |
+| Admin | admin@veridaq.xyz | Admin@2026! |
 
 ### Testing the Batch Upload Flow (Real On-Chain)
 
@@ -422,8 +351,8 @@ The frontend starts on port 3000. Three portals available:
 ```bash
 pnpm lint           # ESLint — checks all TypeScript/TSX files
 pnpm typecheck      # TypeScript checks — both backend + frontend tsconfig
-pnpm test:backend   # Backend test suite (124 tests across 5+ suites)
-pnpm test:contracts # Rust contract tests (18 tests across 2 contracts)
+pnpm test:backend   # Backend unit and integration tests
+pnpm test:contracts # Rust Soroban contract tests
 pnpm build:backend  # Production backend build (tsc)
 pnpm build:frontend # Production frontend build (next build)
 ```
