@@ -80,10 +80,8 @@ export class VerificationService {
       where: { id: input.employerId },
     })
     if (!employer) return { error: "NOT_FOUND" as const }
-    if (!employer.walletAddress) return { error: "EMPLOYER_WALLET_MISSING" as const }
 
     const credential = await this.findCredentialByMatric(institution.id, input.matricNumber)
-
     if (!credential) return { error: "NOT_FOUND" as const }
     if (credential.status === "REVOKED") return { error: "REVOKED" as const }
 
@@ -103,8 +101,27 @@ export class VerificationService {
         claimCode: input.claimType,
       },
     })
-
     const isManual = claimDef ? claimDef.reviewType === "MANUAL" : true
+
+    // Validate all prerequisites before inserting a request so it cannot be
+    // left permanently PROCESSING when an institution key or wallet is absent.
+    let institutionKey: string | undefined
+    if (!isManual) {
+      if (!employer.walletAddress) return { error: "EMPLOYER_WALLET_MISSING" as const }
+      if (
+        !institution.institutionKeyEncrypted ||
+        !institution.institutionKeyIv ||
+        !institution.institutionKeyTag
+      ) {
+        return { error: "INSTITUTION_KEY_MISSING" as const }
+      }
+      const institutionKeyHex = decrypt(
+        institution.institutionKeyEncrypted,
+        institution.institutionKeyIv,
+        institution.institutionKeyTag
+      )
+      institutionKey = hexToField(institutionKeyHex).toString()
+    }
 
     const request = await this.prisma.verificationRequest.create({
       data: {
@@ -118,22 +135,7 @@ export class VerificationService {
       },
     })
 
-    if (!isManual) {
-      if (
-        !institution.institutionKeyEncrypted ||
-        !institution.institutionKeyIv ||
-        !institution.institutionKeyTag
-      ) {
-        return { error: "INSTITUTION_KEY_MISSING" as const }
-      }
-
-      const institutionKeyHex = decrypt(
-        institution.institutionKeyEncrypted,
-        institution.institutionKeyIv,
-        institution.institutionKeyTag
-      )
-      const institutionKey = hexToField(institutionKeyHex).toString()
-
+    if (!isManual && institutionKey && employer.walletAddress) {
       const proofInput = { ...input, employerWalletAddress: employer.walletAddress }
       this.runProofGeneration(request.id, credential, institutionKey, proofInput).catch((err) => {
         log.error({ err, requestId: request.id }, "Proof generation failed")
