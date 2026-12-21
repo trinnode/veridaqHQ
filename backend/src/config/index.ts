@@ -54,7 +54,7 @@ const envSchema = z.object({
   VERIFICATION_KEY_PATH: z
     .string()
     .min(1)
-    .default("packages/circuits/build/verification_key.json")
+.default("circuits/build/verification_key.json")
     .transform((p) => resolve(ROOT, p)),
 
   // Must be exactly 64 hex characters (32 bytes)
