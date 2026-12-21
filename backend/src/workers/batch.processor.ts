@@ -230,8 +230,8 @@ async function processJob(job: Job<BatchJobData>) {
       institution.onChainId,
       commitments,
       nullifiers,
-      batch.graduationYear,
-      batch.degreeTypeCode
+      credentials.map((credential) => credential.graduationYear),
+      credentials.map(() => batch.degreeTypeCode)
     )
     const txHash = directResult.txHash
 
