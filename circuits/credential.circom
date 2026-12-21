@@ -29,7 +29,7 @@ include "../node_modules/.pnpm/circomlib@2.0.5/node_modules/circomlib/circuits/c
 /// Public inputs (visible on-chain and to the employer):
 ///   commitment     — Poseidon(name,matric,cgpa,class,course,year,beta) stored on-chain
 ///   nullifier      — Poseidon(matric, institutionKey) stored on-chain
-///   claimType      — integer 1-6 selecting which claim predicate to evaluate
+///   claimType      — integer 1-5 selecting an automatically provable claim predicate
 ///   threshold      — claim threshold (used for claimType 5 only; 0 otherwise)
 template CredentialVerifier() {
     // Private inputs
@@ -78,7 +78,7 @@ template CredentialVerifier() {
     // This is required because Circom compiles to a static circuit; the
     // structure cannot change based on runtime values.
 
-    // claimType 1: Programme completion — graduation year must be in valid range
+    // claimType 1: Graduation year is within the supported range (not proof of degree completion)
     component yearGe = GreaterEqThan(12); // 12-bit comparator (up to 4095)
     component yearLe = LessEqThan(12);
     yearGe.in[0] <== graduationYear;
@@ -107,10 +107,8 @@ template CredentialVerifier() {
     cgpaGe.in[0] <== cgpa;
     cgpaGe.in[1] <== threshold;
 
-    // claimType 6: Programme-specific completion (courseHash is non-zero and year valid)
-    component courseNonZero = IsZero();
-    courseNonZero.in <== courseHash;
-    signal courseValid <== (1 - courseNonZero.out) * yearValid;
+    // courseHash remains part of the credential commitment, but course-specific
+    // equality is not proven by this circuit and is handled by manual review.
 
     // Multiplexer: select the result of the active claim.
     // Each claim selector produces 1 only when claimType equals its code.
@@ -119,8 +117,6 @@ template CredentialVerifier() {
     component isClaim3 = IsEqual(); isClaim3.in[0] <== claimType; isClaim3.in[1] <== 3;
     component isClaim4 = IsEqual(); isClaim4.in[0] <== claimType; isClaim4.in[1] <== 4;
     component isClaim5 = IsEqual(); isClaim5.in[0] <== claimType; isClaim5.in[1] <== 5;
-    component isClaim6 = IsEqual(); isClaim6.in[0] <== claimType; isClaim6.in[1] <== 6;
-
     // The claim result must be 1 (true) for the proof to succeed.
     // If the selected claim predicate is false, this constraint fails and no
     // valid proof can be generated.
@@ -129,9 +125,7 @@ template CredentialVerifier() {
     signal r3 <== isClaim3.out * classGe3.out;
     signal r4 <== isClaim4.out * classEq4.out;
     signal r5 <== isClaim5.out * cgpaGe.out;
-    signal r6 <== isClaim6.out * courseValid;
-
-    signal claimResult <== r1 + r2 + r3 + r4 + r5 + r6;
+    signal claimResult <== r1 + r2 + r3 + r4 + r5;
 
     claimResult === 1;
 }
