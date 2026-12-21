@@ -97,6 +97,38 @@ fn test_register_batch() {
 }
 
 #[test]
+fn test_register_batch_is_idempotent_for_identical_records() {
+    let (env, core, admin, inst_id, _xlm) = setup();
+    let commitment = BytesN::from_array(&env, &[31u8; 32]);
+    let nullifier = BytesN::from_array(&env, &[41u8; 32]);
+    let commitments = vec![&env, commitment];
+    let nullifiers = vec![&env, nullifier];
+    let years = vec![&env, 2025u32];
+    let degree_types = vec![&env, 1u32];
+
+    let first = core.register_batch(
+        &admin,
+        &inst_id,
+        &commitments,
+        &nullifiers,
+        &years,
+        &degree_types,
+    );
+    let retry = core.register_batch(
+        &admin,
+        &inst_id,
+        &commitments,
+        &nullifiers,
+        &years,
+        &degree_types,
+    );
+
+    assert_eq!(first, 1);
+    assert_eq!(retry, 0);
+    assert_eq!(core.total_credentials(), 1);
+}
+
+#[test]
 fn test_verification_rejects_mismatched_credential_commitment() {
     let (env, core, admin, inst_id, _xlm) = setup();
     let commitment = BytesN::from_array(&env, &[10u8; 32]);
