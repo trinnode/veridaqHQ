@@ -66,13 +66,22 @@ export class VerificationService {
   }
 
   async createRequest(input: CreateRequestInput) {
+    if (
+      input.claimType < 1 ||
+      input.claimType > 6 ||
+      (input.claimType === 5 && (input.threshold < 1 || input.threshold > 500)) ||
+      (input.claimType !== 5 && input.threshold !== 0)
+    ) {
+      return { error: "INVALID_CLAIM" as const }
+    }
+
     const institution = await this.prisma.institution.findUnique({
       where: { onChainId: input.institutionOnChainId },
     })
     if (!institution) {
       return { error: "NOT_FOUND" as const }
     }
-    if (!institution.kycApproved) {
+    if (!institution.active || !institution.kycApproved) {
       return { error: "INSTITUTION_INACTIVE" as const }
     }
 
@@ -80,6 +89,9 @@ export class VerificationService {
       where: { id: input.employerId },
     })
     if (!employer) return { error: "NOT_FOUND" as const }
+    if (!employer.active || !employer.kycApproved) {
+      return { error: "EMPLOYER_INACTIVE" as const }
+    }
 
     const credential = await this.findCredentialByMatric(institution.id, input.matricNumber)
     if (!credential) return { error: "NOT_FOUND" as const }
