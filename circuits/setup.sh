@@ -10,11 +10,20 @@ command -v openssl >/dev/null 2>&1 || { echo "OpenSSL is required." >&2; exit 1;
 
 PTAU_FILE="${PTAU_FILE:-build/powersOfTau28_hez_final_14.ptau}"
 PTAU_URL="${PTAU_URL:-https://storage.googleapis.com/zkevm/ptau/powersOfTau28_hez_final_14.ptau}"
+PTAU_SHA256="${PTAU_SHA256:-489be9e5ac65d524f7b1685baac8a183c6e77924fdb73d2b8105e335f277895d}"
 
 if [[ ! -f "$PTAU_FILE" ]]; then
   mkdir -p "$(dirname "$PTAU_FILE")"
   echo "Downloading the public Hermez powers-of-tau phase-2 file..."
   curl --fail --location --retry 3 --output "$PTAU_FILE" "$PTAU_URL"
+fi
+
+echo "Checking the pinned powers-of-tau SHA-256 checksum..."
+ACTUAL_PTAU_SHA256="$(node -e 'const fs=require("node:fs");const crypto=require("node:crypto");const h=crypto.createHash("sha256");fs.createReadStream(process.argv[1]).on("data",d=>h.update(d)).on("end",()=>process.stdout.write(h.digest("hex")))' "$PTAU_FILE")"
+if [[ "$ACTUAL_PTAU_SHA256" != "$PTAU_SHA256" ]]; then
+  rm -f "$PTAU_FILE"
+  echo "Powers-of-tau checksum mismatch. Expected $PTAU_SHA256, got $ACTUAL_PTAU_SHA256." >&2
+  exit 1
 fi
 
 echo "Verifying the powers-of-tau file..."
