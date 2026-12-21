@@ -252,26 +252,32 @@ export class BlockchainService {
     institutionId: string,
     commitments: string[],
     nullifiers: string[],
-    graduationYear: number,
-    degreeTypeCode: number,
+    graduationYears: number[],
+    degreeTypeCodes: number[],
     _txRef?: string
   ): Promise<{ txHash: string }> {
     const m = this.guard<{ txHash: string }>({ txHash: "mock-tx-hash-register-batch" })
     if (m !== undefined) return m
-    if (commitments.length !== nullifiers.length) {
-      throw new Error("Commitments and nullifiers length mismatch")
+    if (
+      commitments.length !== nullifiers.length ||
+      commitments.length !== graduationYears.length ||
+      commitments.length !== degreeTypeCodes.length
+    ) {
+      throw new Error("Credential registration arrays must have matching lengths")
     }
 
     const commitScVals = commitments.map((c) => scvBytes32(c))
     const nullifierScVals = nullifiers.map((n) => scvBytes32(n))
+    const graduationYearScVals = graduationYears.map((year) => scvU32(year))
+    const degreeTypeScVals = degreeTypeCodes.map((code) => scvU32(code))
 
     const txHash = await this.write(config.CREDENTIAL_REGISTRY_ID!, "register_batch", [
       scvAddress(this.source!),
       scvBytes32(institutionId),
       scvVec(commitScVals),
       scvVec(nullifierScVals),
-      scvU32(graduationYear),
-      scvU32(degreeTypeCode),
+      scvVec(graduationYearScVals),
+      scvVec(degreeTypeScVals),
     ])
     return { txHash }
   }
