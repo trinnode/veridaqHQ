@@ -4,13 +4,14 @@ set -Eeuo pipefail
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 cd "$ROOT/circuits"
 
-command -v circom >/dev/null 2>&1 || {
-  echo "Circom 2 is required. Install Circom 2.0.8 or newer and retry." >&2
+CIRCOM_BIN="$(command -v circom || command -v circom2 || true)"
+if [[ -z "$CIRCOM_BIN" ]]; then
+  echo "Circom 2 is required. Install Circom 2.0.8 or newer (the circom or circom2 command) and retry." >&2
   exit 1
-}
+fi
 
 mkdir -p build
-circom credential.circom --r1cs --wasm --sym -o build
+"$CIRCOM_BIN" credential.circom --r1cs --wasm --sym -o build
 
 echo "Circuit compiled:"
 echo "  build/credential.r1cs"
