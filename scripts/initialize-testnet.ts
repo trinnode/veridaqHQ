@@ -6,6 +6,12 @@ type Tx = { signAndSend: () => Promise<unknown> }
 
 type RegistryClient = {
   initialize: (args: { admin: string }) => Promise<Tx>
+  register: (args: {
+    caller: string
+    id: Buffer
+    name: string
+    admin_wallet: string
+  }) => Promise<Tx>
 }
 
 type VerifierClient = RegistryClient & {
@@ -132,6 +138,25 @@ async function main() {
       ic: vkey.IC.map(g1),
     })
   ).signAndSend()
+
+  const initialInstitutionId = process.env.INITIAL_INSTITUTION_ID
+  if (initialInstitutionId) {
+    const idHex = initialInstitutionId.replace(/^0x/i, "").padStart(64, "0")
+    if (!/^[0-9a-fA-F]{64}$/.test(idHex)) {
+      throw new Error("INITIAL_INSTITUTION_ID must be a 32-byte hex value")
+    }
+    const institutionName = required("INITIAL_INSTITUTION_NAME")
+    const institutionWallet = process.env.INITIAL_INSTITUTION_ADMIN_WALLET ?? admin.publicKey()
+    console.log(`Registering initial institution: ${institutionName}`)
+    await (
+      await registry.register({
+        caller: admin.publicKey(),
+        id: Buffer.from(idHex, "hex"),
+        name: institutionName,
+        admin_wallet: institutionWallet,
+      })
+    ).signAndSend()
+  }
 
   console.log("Initializing VERIDAQ core with the deployed contract IDs...")
   await (
