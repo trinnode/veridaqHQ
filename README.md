@@ -167,40 +167,21 @@ veridaq/
 | Circom 2       | 2.0.8+        | ZKP circuit compilation (optimistic) |
 | Freighter      | Latest        | Stellar wallet browser extension     |
 
-### Quick Start (Local Development — No Blockchain Required)
+### Quick Start (Local Development — One Command)
 
-This path uses the mock blockchain — every Stellar call returns a safe default.
-No RPC endpoint, no wallet, no XLM needed.
+Requirements: Node.js 22+, pnpm 9+, Docker Engine/Desktop with Docker Compose v2.
 
 ```bash
-# 1. Clone
-git clone git@github.com:official-veridaq/veridaqHQ.git
-cd veridaq
-
-# 2. Install dependencies
-pnpm install
-
-# 3. Start infra (PostgreSQL + Redis)
-docker compose up -d
-
-# 4. Copy env and enable mock blockchain
-cp .env.example .env
-# Edit .env: set USE_MOCK_BLOCKCHAIN=true
-# This makes every blockchain call return a mock value.
-# All other vars can stay at defaults (except JWT_SECRET / ENCRYPTION_KEY).
-
-# 5. Database
-pnpm db:migrate
-pnpm db:seed
-
-# 6. Start backend
-pnpm dev:backend     # → http://localhost:4000
-
-# 7. Start frontend (separate terminal)
-pnpm dev:frontend    # → http://localhost:3000
-
-# 8. Log in with seeded credentials (see below)
+git clone https://github.com/trinnode/veridaqHQ.git
+cd veridaqHQ
+bash start.sh
 ```
+
+The script creates a local `.env` if needed, generates local-only secrets, starts PostgreSQL and Redis, installs dependencies, generates Prisma, applies the schema, seeds demo accounts, and starts both the backend and frontend. It does not overwrite an existing `.env`.
+
+**Important:** the one-command path uses `USE_MOCK_BLOCKCHAIN=true`. It is for local development and UI/workflow demonstrations only. It does not create Stellar transactions and must not be used as evidence of on-chain verification. Follow the full testnet setup below for real Soroban transactions.
+
+To start the services manually instead, use the commands below:
 
 ### Full Setup (Real Stellar Testnet — With On-Chain Transactions)
 
