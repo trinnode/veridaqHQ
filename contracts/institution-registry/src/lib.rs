@@ -181,7 +181,21 @@ impl InstitutionRegistry {
         Ok(())
     }
 
-    pub fn add_earnings(env: Env, id: BytesN<32>, amount: i128) -> Result<(), InstitutionError> {
+    pub fn add_earnings(
+        env: Env,
+        caller: Address,
+        id: BytesN<32>,
+        amount: i128,
+    ) -> Result<(), InstitutionError> {
+        caller.require_auth();
+        let platform_admin: Address = env
+            .storage()
+            .instance()
+            .get(&DataKey::Admin)
+            .ok_or(InstitutionError::Unauthorized)?;
+        if caller != platform_admin || amount <= 0 {
+            return Err(InstitutionError::Unauthorized);
+        }
         let mut inst: Institution = env
             .storage()
             .persistent()
@@ -192,6 +206,14 @@ impl InstitutionRegistry {
             .persistent()
             .set(&DataKey::Institution(id), &inst);
         Ok(())
+    }
+
+    pub fn is_authorized_wallet(env: Env, id: BytesN<32>, wallet: Address) -> bool {
+        env.storage()
+            .persistent()
+            .get::<_, Institution>(&DataKey::Institution(id))
+            .map(|institution| institution.active && institution.admin == wallet)
+            .unwrap_or(false)
     }
 
     pub fn is_active(env: Env, id: BytesN<32>) -> bool {
