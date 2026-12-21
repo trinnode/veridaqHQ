@@ -171,14 +171,16 @@ impl VeridaqCore {
         if commitments.len() != nullifiers.len() {
             return Err(CoreError::ArrayLengthMismatch);
         }
-        caller.require_auth();
-        employer.require_auth();
         let admin: Address = env
             .storage()
             .instance()
             .get(&DataKey::Admin)
             .ok_or(CoreError::Unauthorized)?;
-        if caller != admin && caller != employer {
+        if caller == admin {
+            caller.require_auth();
+        } else if caller == employer {
+            employer.require_auth();
+        } else {
             return Err(CoreError::Unauthorized);
         }
 
