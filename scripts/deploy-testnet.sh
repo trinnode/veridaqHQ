@@ -41,6 +41,10 @@ done
 : "${STELLAR_RPC_URL:=https://soroban-testnet.stellar.org}"
 : "${STELLAR_NETWORK_PASSPHRASE:=Test SDF Network ; September 2015}"
 : "${VERIFICATION_KEY_PATH:=circuits/build/verification_key.json}"
+: "${INITIAL_INSTITUTION_ID:=}"
+: "${INITIAL_INSTITUTION_NAME:=}"
+: "${INITIAL_INSTITUTION_ADMIN_WALLET:=}"
+export VERIFICATION_KEY_PATH
 
 [[ -n "${PLATFORM_ADMIN_SECRET_KEY:-}" ]] || fail "Set PLATFORM_ADMIN_SECRET_KEY in .env."
 [[ -n "${PLATFORM_ADMIN_PUBLIC_KEY:-}" ]] || fail "Set PLATFORM_ADMIN_PUBLIC_KEY in .env."
