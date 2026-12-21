@@ -103,7 +103,7 @@ const ADMIN_BPS: u32 = 7000;
 const POOL_BPS: u32 = 1000;
 const BPS_DEN: u32 = 10000;
 const FREE_COUNT: u32 = 3;
-const TTL_THRESHOLD: u32 = 30 * 17_280;
+const TTL_THRESHOLD: u32 = 10_000;
 
 fn bump_instance_ttl(env: &Env) {
     let max_ttl = env.storage().max_ttl();
