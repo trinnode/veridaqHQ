@@ -11,6 +11,7 @@ pub enum InstitutionError {
     NotFound = 2,
     NotActive = 3,
     Unauthorized = 4,
+    BatchTooLarge = 5,
 }
 
 #[derive(Clone, Debug, Eq, PartialEq)]
@@ -286,6 +287,29 @@ impl InstitutionRegistry {
             .instance()
             .get(&DataKey::InstitutionIds)
             .unwrap_or(vec![&env])
+    }
+
+    pub fn extend_instance_ttl(env: Env) {
+        bump_instance_ttl(&env);
+    }
+
+    pub fn extend_institution_ttls(
+        env: Env,
+        institution_ids: Vec<BytesN<32>>,
+    ) -> Result<u32, InstitutionError> {
+        bump_instance_ttl(&env);
+        if institution_ids.len() > 25 {
+            return Err(InstitutionError::BatchTooLarge);
+        }
+        let mut extended = 0u32;
+        for institution_id in institution_ids.iter() {
+            let key = DataKey::Institution(institution_id);
+            if env.storage().persistent().has(&key) {
+                bump_persistent_ttl(&env, &key);
+                extended += 1;
+            }
+        }
+        Ok(extended)
     }
 
     pub fn count(env: Env) -> u32 {
