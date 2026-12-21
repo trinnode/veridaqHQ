@@ -32,6 +32,7 @@ pub enum VerifierError {
     MalformedVerifyingKey = 1,
     InvalidProof = 2,
     PublicSignalCountMismatch = 3,
+    BatchTooLarge = 4,
 }
 
 #[derive(Clone)]
@@ -209,6 +210,29 @@ impl Groth16Verifier {
         let vp1 = vec![&env, neg_a, vk.alpha, vk_x, proof.c];
         let vp2 = vec![&env, proof.b, vk.beta, vk.gamma, vk.delta];
         Ok(bn254.pairing_check(vp1, vp2))
+    }
+
+    pub fn extend_instance_ttl(env: Env) {
+        bump_instance_ttl(&env);
+    }
+
+    pub fn extend_vk_ttls(
+        env: Env,
+        vk_hashes: Vec<BytesN<32>>,
+    ) -> Result<u32, VerifierError> {
+        bump_instance_ttl(&env);
+        if vk_hashes.len() > 25 {
+            return Err(VerifierError::BatchTooLarge);
+        }
+        let mut extended = 0u32;
+        for vk_hash in vk_hashes.iter() {
+            let key = VkKey::Vk(vk_hash);
+            if env.storage().persistent().has(&key) {
+                bump_persistent_ttl(&env, &key);
+                extended += 1;
+            }
+        }
+        Ok(extended)
     }
 
     pub fn verify_raw(
