@@ -56,10 +56,15 @@ fn bump_persistent_ttl(env: &Env, key: &DataKey) {
 #[contractimpl]
 impl InstitutionRegistry {
     pub fn initialize(env: Env, admin: Address) {
-        if env.storage().instance().has(&DataKey::Admin) {
-            panic!("already initialized");
-        }
         admin.require_auth();
+        let existing: Option<Address> = env.storage().instance().get(&DataKey::Admin);
+        if let Some(existing_admin) = existing {
+            if existing_admin != admin {
+                panic!("registry already initialized with a different admin");
+            }
+            bump_instance_ttl(&env);
+            return;
+        }
         env.storage().instance().set(&DataKey::Admin, &admin);
         bump_instance_ttl(&env);
     }
@@ -83,11 +88,15 @@ impl InstitutionRegistry {
             return Err(InstitutionError::Unauthorized);
         }
 
-        if env
-            .storage()
-            .persistent()
-            .has(&DataKey::Institution(id.clone()))
-        {
+        let institution_key = DataKey::Institution(id.clone());
+        if let Some(existing) = env.storage().persistent().get::<_, Institution>(&institution_key) {
+            bump_persistent_ttl(&env, &institution_key);
+            if existing.name == name
+                && existing.admin == admin_wallet
+                && existing.wallet == admin_wallet
+            {
+                return Ok(());
+            }
             return Err(InstitutionError::AlreadyRegistered);
         }
 
