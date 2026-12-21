@@ -84,10 +84,15 @@ fn bump_persistent_ttl(env: &Env, key: &VkKey) {
 #[contractimpl]
 impl Groth16Verifier {
     pub fn initialize(env: Env, admin: Address) {
-        if env.storage().instance().has(&VkKey::Admin) {
-            panic!("init");
-        }
         admin.require_auth();
+        let existing: Option<Address> = env.storage().instance().get(&VkKey::Admin);
+        if let Some(existing_admin) = existing {
+            if existing_admin != admin {
+                panic!("verifier already initialized with a different admin");
+            }
+            bump_instance_ttl(&env);
+            return;
+        }
         env.storage().instance().set(&VkKey::Admin, &admin);
         bump_instance_ttl(&env);
     }
