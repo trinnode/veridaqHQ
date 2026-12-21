@@ -248,7 +248,7 @@ async function processJob(job: Job<BatchJobData>) {
       await prisma.batch.update({
         where: { id: batch.id },
         data: {
-          txHash: txHashes[0],
+          txHash: txHashes[0] ?? null,
           txHashes,
         },
       })
