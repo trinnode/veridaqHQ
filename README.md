@@ -178,7 +178,7 @@ veridaq/
 Requirements: Node.js 22+, pnpm 9+, Docker Engine/Desktop with Docker Compose v2.
 
 ```bash
-git clone https://github.com/trinnode/veridaqHQ.git
+git clone https://github.com/official-veridaq/veridaqHQ.git
 cd veridaqHQ
 bash start.sh
 ```
