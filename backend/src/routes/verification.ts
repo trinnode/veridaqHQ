@@ -12,13 +12,30 @@ import { z } from "zod"
 import { ReportService } from "../services/report.service.js"
 import { VerificationService } from "../services/verification.service.js"
 
-const createRequestBody = z.object({
-  institutionOnChainId: z.string().min(1),
-  matricNumber: z.string().min(5).max(30),
-  claimType: z.number().int().min(1).max(6),
-  threshold: z.number().int().min(0).max(500).default(0),
-  courseName: z.string().optional(),
-})
+const createRequestBody = z
+  .object({
+    institutionOnChainId: z.string().min(1),
+    matricNumber: z.string().min(5).max(30),
+    claimType: z.number().int().min(1).max(6),
+    threshold: z.number().int().min(0).max(500).default(0),
+    courseName: z.string().optional(),
+  })
+  .superRefine((value, ctx) => {
+    if (value.claimType === 5 && value.threshold === 0) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ["threshold"],
+        message: "CGPA verification requires a threshold between 1 and 500",
+      })
+    }
+    if (value.claimType !== 5 && value.threshold !== 0) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ["threshold"],
+        message: "Threshold must be zero for non-CGPA claims",
+      })
+    }
+  })
 
 export const verificationRoutes: FastifyPluginAsync = async (app) => {
   const verifySvc = new VerificationService(app.prisma)
@@ -44,6 +61,12 @@ export const verificationRoutes: FastifyPluginAsync = async (app) => {
     }
     const result = await verifySvc.createRequest(payload)
 
+    if (result.error === "INVALID_CLAIM") {
+      return rep.code(400).send({ error: "Claim type or threshold is not supported" })
+    }
+    if (result.error === "EMPLOYER_INACTIVE") {
+      return rep.code(403).send({ error: "Employer is not approved for verification" })
+    }
     if (result.error === "REVOKED") return rep.code(409).send({ error: "Credential revoked" })
     if (result.error === "NOT_FOUND") return rep.code(404).send({ error: "Record not found" })
     if (result.error === "INSTITUTION_INACTIVE") {
