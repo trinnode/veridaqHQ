@@ -113,7 +113,9 @@ impl Groth16Verifier {
         if caller != admin {
             return Err(VerifierError::MalformedVerifyingKey);
         }
-        env.storage().persistent().set(&VkKey::Vk(vk_hash.clone()), &vk);
+        env.storage()
+            .persistent()
+            .set(&VkKey::Vk(vk_hash.clone()), &vk);
         bump_persistent_ttl(&env, &VkKey::Vk(vk_hash));
         Ok(())
     }
@@ -173,7 +175,8 @@ impl Groth16Verifier {
     pub fn get_vk(env: Env, vk_hash: BytesN<32>) -> Result<VerificationKey, VerifierError> {
         bump_instance_ttl(&env);
         let key = VkKey::Vk(vk_hash);
-        let vk = env.storage()
+        let vk = env
+            .storage()
             .persistent()
             .get(&key)
             .ok_or(VerifierError::MalformedVerifyingKey)?;
@@ -221,10 +224,7 @@ impl Groth16Verifier {
         bump_instance_ttl(&env);
     }
 
-    pub fn extend_vk_ttls(
-        env: Env,
-        vk_hashes: Vec<BytesN<32>>,
-    ) -> Result<u32, VerifierError> {
+    pub fn extend_vk_ttls(env: Env, vk_hashes: Vec<BytesN<32>>) -> Result<u32, VerifierError> {
         bump_instance_ttl(&env);
         if vk_hashes.len() > 25 {
             return Err(VerifierError::BatchTooLarge);
