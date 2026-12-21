@@ -8,6 +8,10 @@ on:
 permissions:
   contents: read
 
+concurrency:
+  group: soroban-ttl-maintenance
+  cancel-in-progress: false
+
 jobs:
   refresh-storage-ttl:
     runs-on: ubuntu-latest
