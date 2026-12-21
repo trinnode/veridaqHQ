@@ -238,7 +238,7 @@ impl VeridaqCore {
                 &DataKey::Record(n.clone()),
                 &CredentialRecord {
                     commitment: c,
-                    nullifier: n,
+                    nullifier: n.clone(),
                     institution_id: institution_id.clone(),
                     graduation_year,
                     degree_type_code,
@@ -333,7 +333,7 @@ impl VeridaqCore {
         env.storage().persistent().set(
             &DataKey::Revoked(nullifier.clone()),
             &Revocation {
-                nullifier,
+                nullifier: nullifier.clone(),
                 institution_id: cred.institution_id,
                 reason_code: rsn,
                 revoked_at: env.ledger().timestamp(),
@@ -410,10 +410,12 @@ impl VeridaqCore {
 
     pub fn get_inst_balance(env: Env, id: BytesN<32>) -> i128 {
         bump_instance_ttl(&env);
-        env.storage()
-            .persistent()
-            .get(&DataKey::InstBal(id))
-            .unwrap_or(0)
+        let key = DataKey::InstBal(id);
+        let balance = env.storage().persistent().get(&key).unwrap_or(0);
+        if balance > 0 {
+            bump_persistent_ttl(&env, &key);
+        }
+        balance
     }
 
     pub fn get_admin_balance(env: Env) -> i128 {
@@ -469,7 +471,8 @@ impl VeridaqCore {
         }
         let rem = bal - amt;
         if rem > 0 {
-            env.storage().persistent().set(&DataKey::InstBal(id), &rem);
+            env.storage().persistent().set(&DataKey::InstBal(id.clone()), &rem);
+            bump_persistent_ttl(&env, &DataKey::InstBal(id));
         } else {
             env.storage().persistent().remove(&DataKey::InstBal(id));
         }
@@ -546,7 +549,12 @@ impl VeridaqCore {
 
     pub fn get_employer(env: Env, emp: Address) -> Option<EmployerState> {
         bump_instance_ttl(&env);
-        env.storage().persistent().get(&DataKey::Employer(emp))
+        let key = DataKey::Employer(emp);
+        let state = env.storage().persistent().get(&key);
+        if state.is_some() {
+            bump_persistent_ttl(&env, &key);
+        }
+        state
     }
 
     // ── Verification ─────────────────────────────────────────────────
@@ -689,7 +697,7 @@ impl VeridaqCore {
         env.storage().persistent().set(
             &DataKey::Verification(rid.clone()),
             &VerificationRequest {
-                id: rid,
+                id: rid.clone(),
                 employer,
                 institution_id,
                 nullifier,
