@@ -103,6 +103,19 @@ const ADMIN_BPS: u32 = 7000;
 const POOL_BPS: u32 = 1000;
 const BPS_DEN: u32 = 10000;
 const FREE_COUNT: u32 = 3;
+const TTL_THRESHOLD: u32 = 30 * 17_280;
+
+fn bump_instance_ttl(env: &Env) {
+    let max_ttl = env.storage().max_ttl();
+    env.storage().instance().extend_ttl(TTL_THRESHOLD, max_ttl);
+}
+
+fn bump_persistent_ttl(env: &Env, key: &DataKey) {
+    let max_ttl = env.storage().max_ttl();
+    env.storage()
+        .persistent()
+        .extend_ttl(key, TTL_THRESHOLD, max_ttl);
+}
 
 fn make_id(env: &Env, n: u32) -> BytesN<32> {
     let mut b = [0u8; 32];
@@ -152,6 +165,7 @@ impl VeridaqCore {
                 pool_share_bps: POOL_BPS,
             },
         );
+        bump_instance_ttl(&env);
     }
 
     // ── Credentials ──────────────────────────────────────────────────
@@ -165,6 +179,7 @@ impl VeridaqCore {
         graduation_year: u32,
         degree_type_code: u32,
     ) -> Result<u32, CoreError> {
+        bump_instance_ttl(&env);
         if commitments.is_empty() {
             return Err(CoreError::EmptyBatch);
         }
@@ -230,6 +245,7 @@ impl VeridaqCore {
                     registered_at: env.ledger().timestamp(),
                 },
             );
+            bump_persistent_ttl(&env, &DataKey::Record(n.clone()));
         }
 
         let t: u32 = env
@@ -244,17 +260,28 @@ impl VeridaqCore {
     }
 
     pub fn get_record(env: Env, nullifier: BytesN<32>) -> Result<CredentialRecord, CoreError> {
-        env.storage()
+        bump_instance_ttl(&env);
+        let key = DataKey::Record(nullifier);
+        let record = env.storage()
             .persistent()
-            .get(&DataKey::Record(nullifier))
-            .ok_or(CoreError::CredentialNotFound)
+            .get(&key)
+            .ok_or(CoreError::CredentialNotFound)?;
+        bump_persistent_ttl(&env, &key);
+        Ok(record)
     }
 
     pub fn exists(env: Env, nullifier: BytesN<32>) -> bool {
-        env.storage().persistent().has(&DataKey::Record(nullifier))
+        bump_instance_ttl(&env);
+        let key = DataKey::Record(nullifier);
+        let exists = env.storage().persistent().has(&key);
+        if exists {
+            bump_persistent_ttl(&env, &key);
+        }
+        exists
     }
 
     pub fn total_credentials(env: Env) -> u32 {
+        bump_instance_ttl(&env);
         env.storage()
             .instance()
             .get(&DataKey::TotalCreds)
@@ -269,6 +296,7 @@ impl VeridaqCore {
         nullifier: BytesN<32>,
         rsn: u32,
     ) -> Result<(), CoreError> {
+        bump_instance_ttl(&env);
         caller.require_auth();
         if env
             .storage()
@@ -282,6 +310,7 @@ impl VeridaqCore {
             .persistent()
             .get(&DataKey::Record(nullifier.clone()))
             .ok_or(CoreError::CredentialNotFound)?;
+        bump_persistent_ttl(&env, &DataKey::Record(nullifier.clone()));
         let reg: Address = env
             .storage()
             .instance()
@@ -310,6 +339,7 @@ impl VeridaqCore {
                 revoked_at: env.ledger().timestamp(),
             },
         );
+        bump_persistent_ttl(&env, &DataKey::Revoked(nullifier.clone()));
         let t: u32 = env
             .storage()
             .instance()
@@ -322,10 +352,17 @@ impl VeridaqCore {
     }
 
     pub fn is_revoked(env: Env, nullifier: BytesN<32>) -> bool {
-        env.storage().persistent().has(&DataKey::Revoked(nullifier))
+        bump_instance_ttl(&env);
+        let key = DataKey::Revoked(nullifier);
+        let revoked = env.storage().persistent().has(&key);
+        if revoked {
+            bump_persistent_ttl(&env, &key);
+        }
+        revoked
     }
 
     pub fn total_revoked(env: Env) -> u32 {
+        bump_instance_ttl(&env);
         env.storage()
             .instance()
             .get(&DataKey::TotalRevokes)
@@ -335,6 +372,7 @@ impl VeridaqCore {
     // ── Fees ─────────────────────────────────────────────────────────
 
     pub fn get_fee_config(env: Env) -> FeeConfig {
+        bump_instance_ttl(&env);
         env.storage()
             .instance()
             .get(&DataKey::FeeCfg)
@@ -347,6 +385,7 @@ impl VeridaqCore {
     }
 
     pub fn set_fee(env: Env, caller: Address, fee: i128) -> Result<(), CoreError> {
+        bump_instance_ttl(&env);
         let admin: Address = env
             .storage()
             .instance()
@@ -370,6 +409,7 @@ impl VeridaqCore {
     }
 
     pub fn get_inst_balance(env: Env, id: BytesN<32>) -> i128 {
+        bump_instance_ttl(&env);
         env.storage()
             .persistent()
             .get(&DataKey::InstBal(id))
@@ -377,6 +417,7 @@ impl VeridaqCore {
     }
 
     pub fn get_admin_balance(env: Env) -> i128 {
+        bump_instance_ttl(&env);
         env.storage()
             .instance()
             .get(&DataKey::AdminBal)
@@ -384,6 +425,7 @@ impl VeridaqCore {
     }
 
     pub fn get_pool_balance(env: Env) -> i128 {
+        bump_instance_ttl(&env);
         env.storage().instance().get(&DataKey::PoolBal).unwrap_or(0)
     }
 
@@ -393,6 +435,7 @@ impl VeridaqCore {
         id: BytesN<32>,
         amt: i128,
     ) -> Result<(), CoreError> {
+        bump_instance_ttl(&env);
         caller.require_auth();
         if amt <= 0 {
             return Err(CoreError::InvalidAmount);
@@ -437,6 +480,7 @@ impl VeridaqCore {
     }
 
     pub fn withdraw_admin(env: Env, caller: Address, amt: i128) -> Result<(), CoreError> {
+        bump_instance_ttl(&env);
         let admin: Address = env
             .storage()
             .instance()
@@ -474,6 +518,7 @@ impl VeridaqCore {
     // ── Employer ─────────────────────────────────────────────────────
 
     pub fn init_employer(env: Env, caller: Address, emp: Address) -> Result<(), CoreError> {
+        bump_instance_ttl(&env);
         let admin: Address = env
             .storage()
             .instance()
@@ -500,6 +545,7 @@ impl VeridaqCore {
     }
 
     pub fn get_employer(env: Env, emp: Address) -> Option<EmployerState> {
+        bump_instance_ttl(&env);
         env.storage().persistent().get(&DataKey::Employer(emp))
     }
 
@@ -521,6 +567,7 @@ impl VeridaqCore {
         sig_claim_type: BytesN<32>,
         sig_threshold: BytesN<32>,
     ) -> Result<bool, CoreError> {
+        bump_instance_ttl(&env);
         caller.require_auth();
 
         let reg: Address = env
@@ -542,6 +589,7 @@ impl VeridaqCore {
             .persistent()
             .get(&DataKey::Record(nullifier.clone()))
             .ok_or(CoreError::CredentialNotFound)?;
+        bump_persistent_ttl(&env, &DataKey::Record(nullifier.clone()));
         if credential.institution_id != institution_id {
             return Err(CoreError::CredentialNotFound);
         }
@@ -584,6 +632,7 @@ impl VeridaqCore {
             env.storage()
                 .persistent()
                 .set(&DataKey::Employer(employer.clone()), &employer_state);
+            bump_persistent_ttl(&env, &DataKey::Employer(employer.clone()));
             fee_paid = 0;
         } else {
             let cfg: FeeConfig = env
@@ -604,6 +653,7 @@ impl VeridaqCore {
             env.storage()
                 .persistent()
                 .set(&DataKey::Employer(employer.clone()), &employer_state);
+            bump_persistent_ttl(&env, &DataKey::Employer(employer.clone()));
             Self::distribute(&env, &institution_id, fee_paid)?;
         }
 
@@ -650,6 +700,7 @@ impl VeridaqCore {
                 fee_paid,
             },
         );
+        bump_persistent_ttl(&env, &DataKey::Verification(rid.clone()));
         env.storage()
             .instance()
             .set(&DataKey::TotalVerifs, &(t + 1));
@@ -658,13 +709,18 @@ impl VeridaqCore {
     }
 
     pub fn get_verification(env: Env, id: BytesN<32>) -> Result<VerificationRequest, CoreError> {
-        env.storage()
+        bump_instance_ttl(&env);
+        let key = DataKey::Verification(id);
+        let request = env.storage()
             .persistent()
-            .get(&DataKey::Verification(id))
-            .ok_or(CoreError::NotFound)
+            .get(&key)
+            .ok_or(CoreError::NotFound)?;
+        bump_persistent_ttl(&env, &key);
+        Ok(request)
     }
 
     pub fn total_verifications(env: Env) -> u32 {
+        bump_instance_ttl(&env);
         env.storage()
             .instance()
             .get(&DataKey::TotalVerifs)
@@ -689,6 +745,7 @@ impl VeridaqCore {
         env.storage()
             .persistent()
             .set(&DataKey::InstBal(inst_id.clone()), &(ib + is));
+        bump_persistent_ttl(env, &DataKey::InstBal(inst_id.clone()));
 
         let ab: i128 = env
             .storage()
