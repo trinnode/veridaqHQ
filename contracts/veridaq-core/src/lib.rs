@@ -140,8 +140,7 @@ impl VeridaqCore {
         xlm_asset: Address,
     ) {
         admin.require_auth();
-        let existing_admin: Option<Address> =
-            env.storage().instance().get(&DataKey::Admin);
+        let existing_admin: Option<Address> = env.storage().instance().get(&DataKey::Admin);
         if let Some(existing_admin) = existing_admin {
             let existing_registry: Address = env
                 .storage()
@@ -269,7 +268,11 @@ impl VeridaqCore {
             }
 
             let record_key = DataKey::Record(n.clone());
-            if let Some(existing) = env.storage().persistent().get::<_, CredentialRecord>(&record_key) {
+            if let Some(existing) = env
+                .storage()
+                .persistent()
+                .get::<_, CredentialRecord>(&record_key)
+            {
                 bump_persistent_ttl(&env, &record_key);
                 if existing.commitment != c
                     || existing.institution_id != institution_id
@@ -311,7 +314,8 @@ impl VeridaqCore {
     pub fn get_record(env: Env, nullifier: BytesN<32>) -> Result<CredentialRecord, CoreError> {
         bump_instance_ttl(&env);
         let key = DataKey::Record(nullifier);
-        let record = env.storage()
+        let record = env
+            .storage()
             .persistent()
             .get(&key)
             .ok_or(CoreError::CredentialNotFound)?;
@@ -520,7 +524,9 @@ impl VeridaqCore {
         }
         let rem = bal - amt;
         if rem > 0 {
-            env.storage().persistent().set(&DataKey::InstBal(id.clone()), &rem);
+            env.storage()
+                .persistent()
+                .set(&DataKey::InstBal(id.clone()), &rem);
             bump_persistent_ttl(&env, &DataKey::InstBal(id));
         } else {
             env.storage().persistent().remove(&DataKey::InstBal(id));
@@ -788,7 +794,8 @@ impl VeridaqCore {
     pub fn get_verification(env: Env, id: BytesN<32>) -> Result<VerificationRequest, CoreError> {
         bump_instance_ttl(&env);
         let key = DataKey::Verification(id);
-        let request = env.storage()
+        let request = env
+            .storage()
             .persistent()
             .get(&key)
             .ok_or(CoreError::NotFound)?;
@@ -800,10 +807,7 @@ impl VeridaqCore {
         bump_instance_ttl(&env);
     }
 
-    pub fn extend_credential_ttls(
-        env: Env,
-        nullifiers: Vec<BytesN<32>>,
-    ) -> Result<u32, CoreError> {
+    pub fn extend_credential_ttls(env: Env, nullifiers: Vec<BytesN<32>>) -> Result<u32, CoreError> {
         bump_instance_ttl(&env);
         if nullifiers.len() > 25 {
             return Err(CoreError::BatchTooLarge);
@@ -824,10 +828,7 @@ impl VeridaqCore {
         Ok(extended)
     }
 
-    pub fn extend_employer_ttls(
-        env: Env,
-        employers: Vec<Address>,
-    ) -> Result<u32, CoreError> {
+    pub fn extend_employer_ttls(env: Env, employers: Vec<Address>) -> Result<u32, CoreError> {
         bump_instance_ttl(&env);
         if employers.len() > 25 {
             return Err(CoreError::BatchTooLarge);
