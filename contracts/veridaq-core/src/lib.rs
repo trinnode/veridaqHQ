@@ -138,10 +138,41 @@ impl VeridaqCore {
         verifier_vk_hash: BytesN<32>,
         xlm_asset: Address,
     ) {
-        if env.storage().instance().has(&DataKey::Admin) {
-            panic!("init");
-        }
         admin.require_auth();
+        let existing_admin: Option<Address> =
+            env.storage().instance().get(&DataKey::Admin);
+        if let Some(existing_admin) = existing_admin {
+            let existing_registry: Address = env
+                .storage()
+                .instance()
+                .get(&DataKey::InstReg)
+                .expect("missing registry on initialized core");
+            let existing_verifier: Address = env
+                .storage()
+                .instance()
+                .get(&DataKey::Groth16Verifier)
+                .expect("missing verifier on initialized core");
+            let existing_vk_hash: BytesN<32> = env
+                .storage()
+                .instance()
+                .get(&DataKey::VkHash)
+                .expect("missing verification key hash on initialized core");
+            let existing_xlm: Address = env
+                .storage()
+                .instance()
+                .get(&DataKey::XlmAsset)
+                .expect("missing XLM asset on initialized core");
+            if existing_admin != admin
+                || existing_registry != institution_registry
+                || existing_verifier != groth16_verifier
+                || existing_vk_hash != verifier_vk_hash
+                || existing_xlm != xlm_asset
+            {
+                panic!("core already initialized with different configuration");
+            }
+            bump_instance_ttl(&env);
+            return;
+        }
         env.storage().instance().set(&DataKey::Admin, &admin);
         env.storage()
             .instance()
