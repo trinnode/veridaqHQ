@@ -18,14 +18,13 @@ type CreateRequestInput = {
 }
 
 export class VerificationService {
-  private proofSvc: ProofService
+  private proofSvc: ProofService | null = null
   private blockchainSvc: BlockchainService
 
   constructor(
     private prisma: PrismaClient,
     blockchainSvc?: BlockchainService
   ) {
-    this.proofSvc = new ProofService()
     this.blockchainSvc = blockchainSvc ?? new BlockchainService()
   }
 
@@ -155,7 +154,10 @@ export class VerificationService {
     input: CreateRequestInput
   ) {
     try {
-      const { proof, publicSignals } = await this.proofSvc.generateProof(
+      // Load the large proving artifacts only when an automatic proof is needed.
+      // Local mock mode and manual-review requests can start without circuit files.
+      const proofService = this.proofSvc ?? (this.proofSvc = new ProofService())
+      const { proof, publicSignals } = await proofService.generateProof(
         credential.encryptedData,
         credential.encryptedIv,
         credential.encryptedTag,
@@ -169,7 +171,7 @@ export class VerificationService {
       )
 
       // Local verification as a sanity check before on-chain call
-      const locallyVerified = await this.proofSvc.verifyProofLocally(
+      const locallyVerified = await proofService.verifyProofLocally(
         proof,
         publicSignals,
         config.VERIFICATION_KEY_PATH
