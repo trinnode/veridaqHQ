@@ -59,7 +59,7 @@ if ! rustup target list --installed | grep -qx 'wasm32v1-none'; then
   rustup target add wasm32v1-none
 fi
 
-CLI_ADDRESS="$(stellar keys address "$STELLAR_SOURCE_ACCOUNT" 2>/dev/null | tail -n1 | tr -d '\r')"
+CLI_ADDRESS="$(stellar keys address "$STELLAR_SOURCE_ACCOUNT" 2>/dev/null | grep -Eo 'G[A-Z2-7]{55}' | tail -n1)"
 [[ "$CLI_ADDRESS" == "$PLATFORM_ADMIN_PUBLIC_KEY" ]] || fail "Stellar CLI identity '$STELLAR_SOURCE_ACCOUNT' does not match PLATFORM_ADMIN_PUBLIC_KEY. Generate/import the same account before deploying."
 
 log "Building all three Soroban contracts for wasm32v1-none."
@@ -114,7 +114,7 @@ fi
 
 if [[ -z "${XLM_ASSET_ID:-}" ]]; then
   log "Resolving the native XLM Stellar Asset Contract for testnet."
-  XLM_ASSET_ID="$(stellar contract id asset --asset native --network testnet | tail -n1 | tr -d '\r')"
+  XLM_ASSET_ID="$(stellar contract id asset --asset native --network testnet | grep -Eo 'C[A-Z2-7]{55}' | tail -n1)"
   [[ "$XLM_ASSET_ID" =~ ^C[A-Z2-7]{55}$ ]] || fail "Could not resolve the testnet XLM asset contract ID."
   write_env XLM_ASSET_ID "$XLM_ASSET_ID"
 fi
