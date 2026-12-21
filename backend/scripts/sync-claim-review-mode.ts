@@ -7,7 +7,7 @@ async function main() {
   const reviewType = process.env.USE_MOCK_BLOCKCHAIN === "true" ? "MANUAL" : "AUTO"
   const result = await prisma.claimDefinition.updateMany({
     where: {
-      institution: { email: "futminna@veridaq.xyz" },
+      institution: { is: { email: "futminna@veridaq.xyz" } },
       claimCode: { in: [1, 2, 3, 4, 5] },
     },
     data: { reviewType },
