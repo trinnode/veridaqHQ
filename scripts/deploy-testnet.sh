@@ -50,7 +50,7 @@ deploy_contract() {
   local wasm="$1"
   [[ -f "$wasm" ]] || fail "Compiled WASM not found: $wasm"
   local output
-  output="$(stellar contract deploy --wasm "$wasm" --source-account "$STELLAR_SOURCE_ACCOUNT" --network testnet)"
+  output="$(stellar contract deploy --wasm "$wasm" --source-account "$STELLAR_SOURCE_ACCOUNT" --rpc-url "$STELLAR_RPC_URL" --network-passphrase "$STELLAR_NETWORK_PASSPHRASE")"
   printf '%s\n' "$output" >&2 >&2
   local contract_id
   contract_id="$(printf '%s\n' "$output" | grep -Eo 'C[A-Z2-7]{55}' | tail -n1 || true)"
