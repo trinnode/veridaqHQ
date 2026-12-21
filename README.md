@@ -84,13 +84,19 @@ The platform consists of four main components:
 A Groth16 verifier contract deployed on Stellar Soroban testnet. It stores verification keys and verifies Groth16 proofs with four public signals: commitment, nullifier, claim type, and threshold. The contract is written in Rust using the Soroban SDK.
 
 **Zero-Knowledge Circuit (Circom)**
-A Circom 2 circuit that handles six claim types: CGPA minimum, degree class minimum, graduation year range, course of study match, institution accreditation, and cumulative credit threshold. The circuit uses Poseidon hashing and produces Groth16 proofs via SnarkJS.
+A Circom 2 circuit that currently supports six claim codes: graduation-year range, minimum Lower Second classification, minimum Upper Second classification, First Class classification, minimum CGPA, and a non-zero course-hash check. The sixth predicate does not compare the course hash with an employer-supplied course, and the circuit does not currently prove institution accreditation or cumulative credits. Course-specific requests therefore remain manual-review claims in the application. The circuit uses Poseidon hashing and produces Groth16 proofs via SnarkJS.
 
 **Backend (Fastify)**
 A Node.js API built with Fastify 5 that orchestrates the entire verification flow. It handles institution and employer management, batch credential uploads, proof generation, on-chain verification, and billing. Uses Prisma ORM with PostgreSQL and BullMQ for background job processing.
 
 **Frontend (Next.js)**
 Three separate portals for institutions, employers, and platform administrators. Built with Next.js 15 App Router, Tailwind CSS, and shadcn/ui. Features include batch upload for institutions, one-click verification for employers, and platform management for admins.
+
+---
+
+## Current Claim Coverage
+
+The claim labels shown by the application must not be interpreted as broader proofs than the circuit implements. In particular, the current circuit does not prove accreditation or accumulated credits, and claim code 6 only checks that a course hash is non-zero. Course-specific verification is routed to manual institution review. These limitations are documented deliberately so that users and judges can distinguish implemented cryptographic guarantees from planned functionality.
 
 ---
 
