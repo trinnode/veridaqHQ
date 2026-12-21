@@ -21,6 +21,7 @@
     "db:migrate": "pnpm --filter veridaq-backend db:migrate",
     "db:push": "pnpm --filter veridaq-backend db:push",
     "db:seed": "pnpm --filter veridaq-backend db:seed",
+    "db:sync-claim-mode": "pnpm --filter veridaq-backend exec tsx scripts/sync-claim-review-mode.ts",
     "db:studio": "pnpm --filter veridaq-backend db:studio",
     "db:reset": "pnpm --filter veridaq-backend db:reset",
     "circuit:compile": "pnpm --filter veridaq-circuits compile",
