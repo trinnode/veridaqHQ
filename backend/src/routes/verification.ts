@@ -46,8 +46,20 @@ export const verificationRoutes: FastifyPluginAsync = async (app) => {
 
     if (result.error === "REVOKED") return rep.code(409).send({ error: "Credential revoked" })
     if (result.error === "NOT_FOUND") return rep.code(404).send({ error: "Record not found" })
+    if (result.error === "INSTITUTION_INACTIVE") {
+      return rep.code(409).send({ error: "Institution is not approved for verification" })
+    }
+    if (result.error === "EMPLOYER_WALLET_MISSING") {
+      return rep.code(422).send({ error: "Connect a Stellar wallet before automatic verification" })
+    }
+    if (result.error === "BLOCKCHAIN_UNAVAILABLE") {
+      return rep.code(503).send({ error: "Stellar verification service is temporarily unavailable" })
+    }
     if (result.error === "INSTITUTION_KEY_MISSING") {
       return rep.code(500).send({ error: "Institution key missing" })
+    }
+    if ("error" in result) {
+      return rep.code(500).send({ error: "Verification request could not be created" })
     }
     return rep.code(202).send({ requestId: result.requestId, status: result.status })
   })
