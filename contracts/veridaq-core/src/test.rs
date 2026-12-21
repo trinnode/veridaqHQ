@@ -97,6 +97,63 @@ fn test_register_batch() {
 }
 
 #[test]
+fn test_verification_rejects_mismatched_credential_commitment() {
+    let (env, core, admin, inst_id, _xlm) = setup();
+    let commitment = BytesN::from_array(&env, &[10u8; 32]);
+    let nullifier = BytesN::from_array(&env, &[20u8; 32]);
+    core.register_batch(
+        &admin,
+        &inst_id,
+        &vec![&env, commitment],
+        &vec![&env, nullifier.clone()],
+        &2025u32,
+        &1u32,
+    );
+
+    let mut claim = [0u8; 32];
+    claim[28..].copy_from_slice(&5u32.to_be_bytes());
+    let mut threshold = [0u8; 32];
+    threshold[24..].copy_from_slice(&350u64.to_be_bytes());
+    let employer = Address::generate(&env);
+    let wrong_commitment = BytesN::from_array(&env, &[99u8; 32]);
+    let proof_a = BytesN::from_array(&env, &[0u8; 64]);
+    let proof_b = BytesN::from_array(&env, &[0u8; 128]);
+    let proof_c = BytesN::from_array(&env, &[0u8; 64]);
+
+    let result = core.try_request_verification(
+        &admin,
+        &employer,
+        &inst_id,
+        &nullifier,
+        &5u32,
+        &350u64,
+        &proof_a,
+        &proof_b,
+        &proof_c,
+        &wrong_commitment,
+        &nullifier,
+        &BytesN::from_array(&env, &claim),
+        &BytesN::from_array(&env, &threshold),
+    );
+    assert_eq!(
+        result.err().unwrap().unwrap(),
+        CoreError::ProofVerificationFailed
+    );
+}
+
+#[test]
+fn test_withdrawals_reject_zero_or_negative_amounts() {
+    let (env, core, admin, inst_id, _xlm) = setup();
+    let zero = core.try_withdraw_inst(&admin, &inst_id, &0i128);
+    assert_eq!(zero.err().unwrap().unwrap(), CoreError::InvalidAmount);
+    let negative = core.try_withdraw_admin(&admin, &(-1i128));
+    assert_eq!(
+        negative.err().unwrap().unwrap(),
+        CoreError::InvalidAmount
+    );
+}
+
+#[test]
 fn test_non_institution_wallet_cannot_register_batch() {
     let (env, core, _admin, inst_id, _xlm) = setup();
     let imposter = Address::generate(&env);
