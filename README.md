@@ -72,7 +72,9 @@
 
 VERIDAQ solves a fundamental problem in credential verification: how can an employer verify an applicant's academic claims without the applicant surrendering their personal data and without the institution manually responding to every verification request?
 
-The answer is Zero-Knowledge Proofs. Institutions register cryptographic commitments on the Stellar blockchain. When an employer needs to verify a claim, the system generates a Groth16 proof that the credential meets specific criteria (minimum CGPA, degree class, graduation year) without revealing the underlying data. The proof is verified on-chain against the stored commitment.
+The answer is Zero-Knowledge Proofs. Institutions register cryptographic commitments on Stellar. When an employer needs to verify a claim, the backend generates a Groth16 proof that the credential meets a supported criterion without sending the student's raw academic values to the employer or storing them in the proof. The core contract checks the proof signals against the stored credential and revocation state before asking the verifier to check the pairing.
+
+**Privacy boundary:** the backend currently decrypts the credential to generate the proof. This protects the student record from employers and public on-chain disclosure, but it does not provide end-to-end confidentiality from the VERIDAQ platform operator or a compromised backend.
 
 ---
 
@@ -80,8 +82,8 @@ The answer is Zero-Knowledge Proofs. Institutions register cryptographic commitm
 
 The platform consists of four main components:
 
-**Smart Contract (Soroban)**
-A Groth16 verifier contract deployed on Stellar Soroban testnet. It stores verification keys and verifies Groth16 proofs with four public signals: commitment, nullifier, claim type, and threshold. The contract is written in Rust using the Soroban SDK.
+**Smart Contracts (Soroban)**
+Three Rust contracts work together: the institution registry stores institution identities and wallet authority; the VERIDAQ core registry stores credential commitments, revocations, verification requests and fee accounting; and the Groth16 verifier stores the verification key and checks proofs with four public signals: commitment, nullifier, claim type and threshold. The core contract binds those public signals to the stored credential before it invokes the verifier.
 
 **Zero-Knowledge Circuit (Circom)**
 A Circom 2 circuit that currently supports six claim codes: graduation-year range, minimum Lower Second classification, minimum Upper Second classification, First Class classification, minimum CGPA, and a non-zero course-hash check. The sixth predicate does not compare the course hash with an employer-supplied course, and the circuit does not currently prove institution accreditation or cumulative credits. Course-specific requests therefore remain manual-review claims in the application. The circuit uses Poseidon hashing and produces Groth16 proofs via SnarkJS.
@@ -276,7 +278,7 @@ The script:
 5. Registers the actual Groth16 verification key from `VERIFICATION_KEY_PATH`.
 6. Writes the new contract IDs and matching `VK_HASH` into `.env`.
 
-The script deploys new contracts; it does not migrate state from the previous contract IDs. Register each institution and synchronise its on-chain ID and admin wallet with the corresponding database record before testing batch issuance. Keep the deployment output and transaction hashes as evidence.
+The script deploys new contracts; it does not migrate state from the previous contract IDs. If the optional `INITIAL_INSTITUTION_*` values are set, it also registers that initial institution. Add any other institutions through the registry and synchronise their on-chain IDs and admin wallets with the corresponding database records before testing batch issuance. Keep the deployment output and transaction hashes as evidence.
 
 The core contract ID is used for both `CREDENTIAL_REGISTRY_ID` and `REVOCATION_REGISTRY_ID`.
 
