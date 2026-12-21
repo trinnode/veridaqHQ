@@ -53,7 +53,7 @@ pnpm circuit:setup
 pnpm circuit:test
 ```
 
-Install Circom 2.0.8 or newer and make sure `circom --version` works in your shell. The setup script downloads the configured powers-of-tau file, checks its SHA-256 checksum, verifies it with SnarkJS, creates a Groth16 proving key with a local contribution, and exports the verification key.
+Install Circom 2.0.8 or newer and make sure either `circom --version` or `circom2 --version` works in your shell. On a system without the native compiler, the CI-compatible WASM build can be installed with `npm install --global circom2@0.2.23`. The setup script downloads the configured powers-of-tau file, checks its SHA-256 checksum, verifies it with SnarkJS, creates a Groth16 proving key with a local contribution, and exports the verification key.
 
 The current ceremony setup is suitable for development and testnet demonstration. It is not a production multi-party trusted setup. Keep the generated proving key and verification key together and do not replace one without regenerating the other.
 
