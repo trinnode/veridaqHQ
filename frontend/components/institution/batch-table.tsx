@@ -37,6 +37,7 @@ const statusClass: Record<string, string> = {
   CONFIRMED: "badge-green",
   PROCESSING: "badge-blue",
   PENDING: "badge-yellow",
+  SIMULATED: "badge-yellow",
   FAILED: "badge-red",
 }
 
