@@ -12,6 +12,7 @@ type Batch = {
   graduationYear: number
   createdAt: string
   txHash?: string
+  txHashes?: string[]
   errorReport?: Array<{
     row?: number
     error?: string
@@ -74,15 +75,22 @@ export function BatchTable({ batches, onDismiss }: { batches: Batch[]; onDismiss
                 <span className={statusClass[b.status] ?? "badge-muted"}>{b.status}</span>
               </td>
               <td className="text-muted hidden py-3 font-mono text-xs lg:table-cell">
-                {b.txHash ? (
-                  <a
-                    href={`https://stellar.expert/explorer/testnet/tx/${b.txHash}`}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="text-accent hover:underline"
-                  >
-                    {b.txHash.slice(0, 10)}…
-                  </a>
+                {(b.txHashes?.length ? b.txHashes : b.txHash ? [b.txHash] : []).length ? (
+                  <div className="flex flex-col gap-1">
+                    {(b.txHashes?.length ? b.txHashes : b.txHash ? [b.txHash] : []).map(
+                      (hash, index) => (
+                        <a
+                          key={hash}
+                          href={`https://stellar.expert/explorer/testnet/tx/${hash}`}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="text-accent hover:underline"
+                        >
+                          Tx {index + 1}: {hash.slice(0, 10)}…
+                        </a>
+                      )
+                    )}
+                  </div>
                 ) : (
                   "—"
                 )}
