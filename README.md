@@ -190,7 +190,7 @@ bash start.sh
 
 The script creates a local `.env` if needed, generates local-only secrets, starts PostgreSQL and Redis, installs dependencies, generates Prisma, applies the schema, seeds demo accounts, and starts both the backend and frontend. It does not overwrite an existing `.env`.
 
-**Important:** the one-command path uses `USE_MOCK_BLOCKCHAIN=true`. It is for local development and UI/workflow demonstrations only. It does not create Stellar transactions and must not be used as evidence of on-chain verification. Follow the full testnet setup below for real Soroban transactions.
+**Important:** the one-command path uses `USE_MOCK_BLOCKCHAIN=true`. It starts only PostgreSQL and Redis, then runs the backend and frontend locally. It does not create Stellar transactions. Seeded automated claim types are set to manual review in mock mode, so the demo does not falsely report a cryptographic proof as verified. To test real Groth16 proofs and Soroban transactions, follow the circuit and testnet deployment steps below.
 
 To start the services manually instead, use the commands below:
 
