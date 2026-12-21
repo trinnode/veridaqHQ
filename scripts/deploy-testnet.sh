@@ -51,7 +51,7 @@ deploy_contract() {
   [[ -f "$wasm" ]] || fail "Compiled WASM not found: $wasm"
   local output
   output="$(stellar contract deploy --wasm "$wasm" --source-account "$STELLAR_SOURCE_ACCOUNT" --network testnet)"
-  printf '%s\n' "$output" >&2
+  printf '%s\n' "$output" >&2 >&2
   local contract_id
   contract_id="$(printf '%s\n' "$output" | grep -Eo 'C[A-Z2-7]{55}' | tail -n1 || true)"
   [[ -n "$contract_id" ]] || fail "Could not parse contract ID from deployment output for $wasm."
