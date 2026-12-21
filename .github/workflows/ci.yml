@@ -63,6 +63,9 @@ jobs:
           cache: pnpm
       - run: pnpm install --frozen-lockfile
       - run: pnpm db:push
+      # The backend integration suite intentionally exercises the seeded demo
+      # institution, employer and administrator. This is an isolated CI database.
+      - run: pnpm db:seed
       - run: pnpm test:backend
 
   build:
