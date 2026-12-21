@@ -31,6 +31,28 @@ replace_placeholder JWT_SECRET "$(openssl rand -base64 48 | tr -d '\n')" "replac
 replace_placeholder REFRESH_SECRET "$(openssl rand -base64 48 | tr -d '\n')" "replace_this"
 replace_placeholder ENCRYPTION_KEY "$(openssl rand -hex 32)" "replace_with"
 
+# Prisma runs from the backend workspace; keep its local env file in sync.
+cp .env backend/.env
+
+load_env_value() {
+  local key="$1"
+  if [[ -z "${!key:-}" ]]; then
+    local line
+    line="$(grep -m1 "^$key=" .env || true)"
+    if [[ -n "$line" ]]; then
+      printf -v "$key" '%s' "${line#*=}"
+      export "$key"
+    fi
+  fi
+}
+
+load_env_value NEXT_PUBLIC_BACKEND_URL
+load_env_value NEXT_PUBLIC_STELLAR_NETWORK
+load_env_value NEXT_PUBLIC_SOROBAN_RPC_URL
+export NEXT_PUBLIC_BACKEND_URL="${NEXT_PUBLIC_BACKEND_URL:-http://localhost:4000}"
+export NEXT_PUBLIC_STELLAR_NETWORK="${NEXT_PUBLIC_STELLAR_NETWORK:-testnet}"
+export NEXT_PUBLIC_SOROBAN_RPC_URL="${NEXT_PUBLIC_SOROBAN_RPC_URL:-https://soroban-testnet.stellar.org}"
+
 log "Installing workspace dependencies."
 pnpm install --frozen-lockfile
 
