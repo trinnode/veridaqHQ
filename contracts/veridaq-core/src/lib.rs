@@ -25,6 +25,7 @@ pub enum CoreError {
     NotFound = 11,
     InvalidAmount = 12,
     InvalidClaim = 13,
+    BatchTooLarge = 14,
 }
 
 #[derive(Clone, Debug, Eq, PartialEq)]
@@ -735,6 +736,72 @@ impl VeridaqCore {
             .ok_or(CoreError::NotFound)?;
         bump_persistent_ttl(&env, &key);
         Ok(request)
+    }
+
+    pub fn extend_instance_ttl(env: Env) {
+        bump_instance_ttl(&env);
+    }
+
+    pub fn extend_credential_ttls(
+        env: Env,
+        nullifiers: Vec<BytesN<32>>,
+    ) -> Result<u32, CoreError> {
+        bump_instance_ttl(&env);
+        if nullifiers.len() > 25 {
+            return Err(CoreError::BatchTooLarge);
+        }
+        let mut extended = 0u32;
+        for nullifier in nullifiers.iter() {
+            let record_key = DataKey::Record(nullifier.clone());
+            if env.storage().persistent().has(&record_key) {
+                bump_persistent_ttl(&env, &record_key);
+                extended += 1;
+            }
+            let revoked_key = DataKey::Revoked(nullifier);
+            if env.storage().persistent().has(&revoked_key) {
+                bump_persistent_ttl(&env, &revoked_key);
+                extended += 1;
+            }
+        }
+        Ok(extended)
+    }
+
+    pub fn extend_employer_ttls(
+        env: Env,
+        employers: Vec<Address>,
+    ) -> Result<u32, CoreError> {
+        bump_instance_ttl(&env);
+        if employers.len() > 25 {
+            return Err(CoreError::BatchTooLarge);
+        }
+        let mut extended = 0u32;
+        for employer in employers.iter() {
+            let key = DataKey::Employer(employer);
+            if env.storage().persistent().has(&key) {
+                bump_persistent_ttl(&env, &key);
+                extended += 1;
+            }
+        }
+        Ok(extended)
+    }
+
+    pub fn extend_inst_balance_ttls(
+        env: Env,
+        institution_ids: Vec<BytesN<32>>,
+    ) -> Result<u32, CoreError> {
+        bump_instance_ttl(&env);
+        if institution_ids.len() > 25 {
+            return Err(CoreError::BatchTooLarge);
+        }
+        let mut extended = 0u32;
+        for institution_id in institution_ids.iter() {
+            let key = DataKey::InstBal(institution_id);
+            if env.storage().persistent().has(&key) {
+                bump_persistent_ttl(&env, &key);
+                extended += 1;
+            }
+        }
+        Ok(extended)
     }
 
     pub fn total_verifications(env: Env) -> u32 {
