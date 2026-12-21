@@ -142,6 +142,46 @@ fn test_verification_rejects_mismatched_credential_commitment() {
 }
 
 #[test]
+fn test_automatic_verification_rejects_manual_claim_six() {
+    let (env, core, admin, inst_id, _xlm) = setup();
+    let commitment = BytesN::from_array(&env, &[10u8; 32]);
+    let nullifier = BytesN::from_array(&env, &[20u8; 32]);
+    core.register_batch(
+        &admin,
+        &inst_id,
+        &vec![&env, commitment.clone()],
+        &vec![&env, nullifier.clone()],
+        &2025u32,
+        &1u32,
+    );
+
+    let mut claim = [0u8; 32];
+    claim[28..].copy_from_slice(&6u32.to_be_bytes());
+    let threshold = [0u8; 32];
+    let employer = Address::generate(&env);
+    let proof_a = BytesN::from_array(&env, &[0u8; 64]);
+    let proof_b = BytesN::from_array(&env, &[0u8; 128]);
+    let proof_c = BytesN::from_array(&env, &[0u8; 64]);
+
+    let result = core.try_request_verification(
+        &admin,
+        &employer,
+        &inst_id,
+        &nullifier,
+        &6u32,
+        &0u64,
+        &proof_a,
+        &proof_b,
+        &proof_c,
+        &commitment,
+        &nullifier,
+        &BytesN::from_array(&env, &claim),
+        &BytesN::from_array(&env, &threshold),
+    );
+    assert_eq!(result.err().unwrap().unwrap(), CoreError::InvalidClaim);
+}
+
+#[test]
 fn test_withdrawals_reject_zero_or_negative_amounts() {
     let (env, core, admin, inst_id, _xlm) = setup();
     let zero = core.try_withdraw_inst(&admin, &inst_id, &0i128);
