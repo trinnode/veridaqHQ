@@ -282,6 +282,23 @@ The script deploys new contracts; it does not migrate state from the previous co
 
 The core contract ID is used for both `CREDENTIAL_REGISTRY_ID` and `REVOCATION_REGISTRY_ID`.
 
+### Soroban Storage TTL Maintenance
+
+Soroban persistent entries expire unless their TTL is extended. Contract reads and writes extend active entries, but long-idle credentials, institutions, employer credit records and verification keys also need a periodic refresh. The repository includes a permissionless batch refresh entrypoint and a daily GitHub Actions workflow.
+
+Before enabling the workflow, add these GitHub Actions repository secrets:
+
+- `DATABASE_URL`
+- `PLATFORM_ADMIN_SECRET_KEY`
+- `CREDENTIAL_REGISTRY_ID`
+- `INSTITUTION_REGISTRY_ID`
+- `ZK_VERIFIER_ID`
+- `VK_HASH`
+- `STELLAR_RPC_URL`
+- `STELLAR_NETWORK_PASSPHRASE`
+
+Enable GitHub Actions on the fork, then run **Soroban Storage TTL Maintenance** manually once. After the branch is merged, the scheduled workflow refreshes the on-chain records daily. If the workflow is disabled or its secrets are missing, long-idle persistent entries can expire; do not treat the deployment as production-ready without this maintenance.
+
 ---
 
 ## Running the Application---
