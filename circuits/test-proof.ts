@@ -77,8 +77,11 @@ assert.equal(
   "changing the public commitment must invalidate the proof"
 )
 
+const wrongSignalCountAccepted = await snarkjs.groth16
+  .verify(verificationKey, publicSignals.slice(0, 3), proof)
+  .catch(() => false)
 assert.equal(
-  await snarkjs.groth16.verify(verificationKey, publicSignals.slice(0, 3), proof),
+  wrongSignalCountAccepted,
   false,
   "a proof with the wrong public-signal count must be rejected"
 )
