@@ -26,6 +26,7 @@
     "circuit:compile": "pnpm --filter veridaq-circuits compile",
     "circuit:setup": "pnpm --filter veridaq-circuits setup",
     "deploy:testnet": "bash scripts/deploy-testnet.sh",
+    "storage:refresh-ttl": "tsx backend/scripts/refresh-storage-ttl.ts",
     "prepare": "husky"
   },
   "devDependencies": {
