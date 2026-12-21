@@ -99,9 +99,16 @@ fn test_earnings() {
         &String::from_str(&env, "Test U"),
         &inst_wallet,
     );
-    client.add_earnings(&inst_id, &1000i128);
+    client.add_earnings(&admin, &inst_id, &1000i128);
     let inst = client.get_institution(&inst_id);
     assert_eq!(inst.total_earned, 1000);
+
+    let imposter = Address::generate(&env);
+    let rejected = client.try_add_earnings(&imposter, &inst_id, &500i128);
+    assert_eq!(
+        rejected.err().unwrap().unwrap(),
+        InstitutionError::Unauthorized
+    );
 }
 
 #[test]
