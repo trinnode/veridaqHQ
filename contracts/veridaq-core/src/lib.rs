@@ -186,18 +186,7 @@ impl VeridaqCore {
         if commitments.len() != nullifiers.len() {
             return Err(CoreError::ArrayLengthMismatch);
         }
-        let admin: Address = env
-            .storage()
-            .instance()
-            .get(&DataKey::Admin)
-            .ok_or(CoreError::Unauthorized)?;
-        if caller == admin {
-            caller.require_auth();
-        } else if caller == employer {
-            employer.require_auth();
-        } else {
-            return Err(CoreError::Unauthorized);
-        }
+        caller.require_auth();
 
         let reg: Address = env
             .storage()
@@ -576,7 +565,18 @@ impl VeridaqCore {
         sig_threshold: BytesN<32>,
     ) -> Result<bool, CoreError> {
         bump_instance_ttl(&env);
-        caller.require_auth();
+        let admin: Address = env
+            .storage()
+            .instance()
+            .get(&DataKey::Admin)
+            .ok_or(CoreError::Unauthorized)?;
+        if caller == admin {
+            caller.require_auth();
+        } else if caller == employer {
+            employer.require_auth();
+        } else {
+            return Err(CoreError::Unauthorized);
+        }
 
         let reg: Address = env
             .storage()
