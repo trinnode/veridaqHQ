@@ -1,0 +1,37 @@
+name: Soroban Storage TTL Maintenance
+
+on:
+  schedule:
+    - cron: "17 3 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  refresh-storage-ttl:
+    runs-on: ubuntu-latest
+    env:
+      DATABASE_URL: ${{ secrets.DATABASE_URL }}
+      PLATFORM_ADMIN_SECRET_KEY: ${{ secrets.PLATFORM_ADMIN_SECRET_KEY }}
+      CREDENTIAL_REGISTRY_ID: ${{ secrets.CREDENTIAL_REGISTRY_ID }}
+      INSTITUTION_REGISTRY_ID: ${{ secrets.INSTITUTION_REGISTRY_ID }}
+      ZK_VERIFIER_ID: ${{ secrets.ZK_VERIFIER_ID }}
+      VK_HASH: ${{ secrets.VK_HASH }}
+      STELLAR_RPC_URL: ${{ secrets.STELLAR_RPC_URL }}
+      STELLAR_NETWORK_PASSPHRASE: ${{ secrets.STELLAR_NETWORK_PASSPHRASE }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 9.15.4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+      - name: Generate Prisma client
+        run: pnpm db:generate
+      - name: Refresh Soroban persistent storage
+        run: pnpm storage:refresh-ttl
