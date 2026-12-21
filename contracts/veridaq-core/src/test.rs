@@ -16,7 +16,7 @@ fn setup() -> (
     let env = Env::default();
 
     let admin = Address::generate(&env);
-    let inst_wallet = Address::generate(&env);
+    let inst_wallet = admin.clone();
     let inst_id_bytes = BytesN::from_array(&env, &[1u8; 32]);
 
     env.mock_all_auths();
