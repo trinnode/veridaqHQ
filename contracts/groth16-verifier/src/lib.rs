@@ -157,7 +157,9 @@ impl Groth16Verifier {
                 v
             },
         };
-        env.storage().persistent().set(&VkKey::Vk(vk_hash.clone()), &vk);
+        env.storage()
+            .persistent()
+            .set(&VkKey::Vk(vk_hash.clone()), &vk);
         bump_persistent_ttl(&env, &VkKey::Vk(vk_hash));
         Ok(())
     }
