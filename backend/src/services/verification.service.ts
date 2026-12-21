@@ -170,49 +170,83 @@ export class VerificationService {
         }
       )
 
-      // Local verification as a sanity check before on-chain call
+      // Verify locally first, then submit through the core registry so its
+      // credential binding, revocation checks, fee accounting and audit record run.
       const locallyVerified = await proofService.verifyProofLocally(
         proof,
         publicSignals,
         config.VERIFICATION_KEY_PATH
       )
       if (!locallyVerified) {
-        throw new Error("Local proof verification failed — proof is invalid or VK mismatch")
+        await this.prisma.verificationRequest.update({
+          where: { id: requestId },
+          data: {
+            status: "FAILED",
+            result: "CLAIM_NOT_SATISFIED",
+            completedAt: new Date(),
+          },
+        })
+        return
       }
-      log.info("Local proof verification passed — proceeding to on-chain verification")
-
-      const a = [BigInt(proof.pi_a[0]), BigInt(proof.pi_a[1])] as [bigint, bigint]
-      const b = [
-        [BigInt(proof.pi_b[0][1]), BigInt(proof.pi_b[0][0])],
-        [BigInt(proof.pi_b[1][1]), BigInt(proof.pi_b[1][0])],
-      ] as [[bigint, bigint], [bigint, bigint]]
-      const c = [BigInt(proof.pi_c[0]), BigInt(proof.pi_c[1])] as [bigint, bigint]
 
       if (publicSignals.length !== 4) {
         throw new Error(`Expected 4 public signals, got ${publicSignals.length}`)
       }
 
-      const [signal0, signal1, signal2, signal3] = publicSignals
-      if (!signal0 || !signal1 || !signal2 || !signal3) {
-        throw new Error("Missing public signals for verifier")
+      const expectedSignals = [
+        BigInt(credential.commitment),
+        BigInt(credential.nullifier),
+        BigInt(input.claimType),
+        BigInt(input.threshold),
+      ]
+      const actualSignals = publicSignals.map((signal) => BigInt(signal))
+      if (actualSignals.some((signal, index) => signal !== expectedSignals[index])) {
+        throw new Error("Groth16 public signals do not match the requested credential and claim")
       }
 
-      const pubArgs: [bigint, bigint, bigint, bigint] = [
-        BigInt(signal0),
-        BigInt(signal1),
-        BigInt(signal2),
-        BigInt(signal3),
-      ]
+      const toBytes32 = (value: string): Buffer => {
+        const hex = BigInt(value).toString(16).padStart(64, "0")
+        if (hex.length !== 64) throw new Error("Proof coordinate exceeds 32 bytes")
+        return Buffer.from(hex, "hex")
+      }
+      const proofA = Buffer.concat([
+        toBytes32(proof.pi_a[0]),
+        toBytes32(proof.pi_a[1]),
+      ])
+      // Soroban BN254 G2 expects imaginary then real components (CAP-74/EIP-197).
+      const proofB = Buffer.concat([
+        toBytes32(proof.pi_b[0][1]),
+        toBytes32(proof.pi_b[0][0]),
+        toBytes32(proof.pi_b[1][1]),
+        toBytes32(proof.pi_b[1][0]),
+      ])
+      const proofC = Buffer.concat([
+        toBytes32(proof.pi_c[0]),
+        toBytes32(proof.pi_c[1]),
+      ])
+      const signalAsBytes32 = (value: bigint) => "0x" + value.toString(16).padStart(64, "0")
 
-      const isVerifiedOnChain = await this.blockchainSvc.verifyProof(a, b, c, pubArgs)
-      if (!isVerifiedOnChain) throw new Error("On-chain verification returned false")
+      const onChainResult = await this.blockchainSvc.requestVerification(
+        input.institutionOnChainId,
+        credential.nullifier,
+        input.claimType,
+        input.threshold,
+        "0x" + proofA.toString("hex"),
+        "0x" + proofB.toString("hex"),
+        "0x" + proofC.toString("hex"),
+        credential.commitment,
+        credential.nullifier,
+        signalAsBytes32(expectedSignals[2]!),
+        signalAsBytes32(expectedSignals[3]!)
+      )
 
       await this.prisma.verificationRequest.update({
         where: { id: requestId },
         data: {
-          status: "COMPLETED",
-          result: "VERIFIED",
+          status: onChainResult.verified ? "COMPLETED" : "FAILED",
+          result: onChainResult.verified ? "VERIFIED" : "CLAIM_NOT_SATISFIED",
           proofJson: JSON.stringify({ proof, publicSignals }),
+          txHash: onChainResult.txHash,
           completedAt: new Date(),
         },
       })
@@ -222,7 +256,7 @@ export class VerificationService {
         where: { id: requestId },
         data: {
           status: "FAILED",
-          result: "CLAIM_NOT_SATISFIED",
+          result: null,
           completedAt: new Date(),
         },
       })
