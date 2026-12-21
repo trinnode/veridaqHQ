@@ -217,6 +217,17 @@ async function processJob(job: Job<BatchJobData>) {
     return { batchId: batch.id, credentials: 0, errors: errors.length }
   }
 
+  if (credentials.length === 0) {
+    const errorReport = errors.length
+      ? errors
+      : [{ row: 0, error: "The uploaded batch contains no valid credential rows." }]
+    await prisma.batch.update({
+      where: { id: batch.id },
+      data: { status: "FAILED", errorReport },
+    })
+    return { batchId: batch.id, credentials: 0, errors: errorReport.length }
+  }
+
   const bSvc = new BlockchainService()
   const txHashes: string[] = []
 
