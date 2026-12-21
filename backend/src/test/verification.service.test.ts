@@ -14,6 +14,7 @@ describe("VerificationService revocation availability", () => {
       id: "institution-id",
       onChainId: "0x" + "1".repeat(64),
       kycApproved: true,
+      active: true,
       institutionKeyEncrypted: "encrypted-key",
       institutionKeyIv: "iv",
       institutionKeyTag: "tag",
@@ -30,7 +31,13 @@ describe("VerificationService revocation availability", () => {
     const create = vi.fn()
     const prisma = {
       institution: { findUnique: vi.fn().mockResolvedValue(institution) },
-      employer: { findUnique: vi.fn().mockResolvedValue({ id: "employer-id" }) },
+      employer: {
+        findUnique: vi.fn().mockResolvedValue({
+          id: "employer-id",
+          active: true,
+          kycApproved: true,
+        }),
+      },
       credential: { findMany: vi.fn().mockResolvedValue([credential]) },
       verificationRequest: { create },
     } as unknown as PrismaClient
