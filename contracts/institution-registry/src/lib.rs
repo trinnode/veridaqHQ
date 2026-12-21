@@ -89,7 +89,11 @@ impl InstitutionRegistry {
         }
 
         let institution_key = DataKey::Institution(id.clone());
-        if let Some(existing) = env.storage().persistent().get::<_, Institution>(&institution_key) {
+        if let Some(existing) = env
+            .storage()
+            .persistent()
+            .get::<_, Institution>(&institution_key)
+        {
             bump_persistent_ttl(&env, &institution_key);
             if existing.name == name
                 && existing.admin == admin_wallet
@@ -275,13 +279,16 @@ impl InstitutionRegistry {
         if institution.is_some() {
             bump_persistent_ttl(&env, &key);
         }
-        institution.map(|institution| institution.active).unwrap_or(false)
+        institution
+            .map(|institution| institution.active)
+            .unwrap_or(false)
     }
 
     pub fn get_institution(env: Env, id: BytesN<32>) -> Result<Institution, InstitutionError> {
         bump_instance_ttl(&env);
         let key = DataKey::Institution(id);
-        let institution = env.storage()
+        let institution = env
+            .storage()
             .persistent()
             .get(&key)
             .ok_or(InstitutionError::NotFound)?;
