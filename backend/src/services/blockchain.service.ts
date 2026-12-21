@@ -256,7 +256,7 @@ export class BlockchainService {
     degreeTypeCodes: number[],
     _txRef?: string
   ): Promise<{ txHash: string }> {
-    const m = this.guard<{ txHash: string }>({ txHash: "mock-tx-hash-register-batch" })
+    const m = this.guard<{ txHash: string }>({ txHash: "" })
     if (m !== undefined) return m
     if (
       commitments.length !== nullifiers.length ||
