@@ -73,7 +73,7 @@ template CredentialVerifier() {
     nullifier === nullHasher.out;
 
     // ── Constraint 3: Claim predicates ───────────────────────────────────────
-    // All six claim sub-circuits evaluate on every proof generation, but only
+    // All five supported claim predicates evaluate on every proof generation, but only
     // the one matching claimType is connected to the final output signal.
     // This is required because Circom compiles to a static circuit; the
     // structure cannot change based on runtime values.
