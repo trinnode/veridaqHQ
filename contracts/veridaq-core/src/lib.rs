@@ -183,7 +183,12 @@ impl VeridaqCore {
             &Symbol::new(&env, "is_authorized_wallet"),
             (institution_id.clone(), caller.clone()).into_val(&env),
         );
-        if !authorized {
+        let platform_admin: Address = env
+            .storage()
+            .instance()
+            .get(&DataKey::Admin)
+            .ok_or(CoreError::Unauthorized)?;
+        if !authorized && caller != platform_admin {
             return Err(CoreError::Unauthorized);
         }
 
@@ -276,7 +281,12 @@ impl VeridaqCore {
             &Symbol::new(&env, "is_authorized_wallet"),
             (cred.institution_id.clone(), caller.clone()).into_val(&env),
         );
-        if !authorized {
+        let platform_admin: Address = env
+            .storage()
+            .instance()
+            .get(&DataKey::Admin)
+            .ok_or(CoreError::Unauthorized)?;
+        if !authorized && caller != platform_admin {
             return Err(CoreError::Unauthorized);
         }
 
