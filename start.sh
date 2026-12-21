@@ -10,6 +10,7 @@ fail() { printf '\n[VERIDAQ] ERROR: %s\n' "$1" >&2; exit 1; }
 command -v node >/dev/null 2>&1 || fail "Node.js 22 or newer is required."
 command -v pnpm >/dev/null 2>&1 || fail "pnpm 9 or newer is required. Install it with: corepack enable && corepack prepare pnpm@9.15.0 --activate"
 command -v docker >/dev/null 2>&1 || fail "Docker is required for local PostgreSQL and Redis."
+command -v openssl >/dev/null 2>&1 || fail "OpenSSL is required to generate local development secrets."
 docker compose version >/dev/null 2>&1 || fail "Docker Compose v2 is required."
 node -e 'const major=Number(process.versions.node.split(".")[0]); if(major<22) process.exit(1)' || fail "Node.js 22 or newer is required."
 
