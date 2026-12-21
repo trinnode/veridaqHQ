@@ -172,6 +172,15 @@ impl VeridaqCore {
             return Err(CoreError::ArrayLengthMismatch);
         }
         caller.require_auth();
+        employer.require_auth();
+        let admin: Address = env
+            .storage()
+            .instance()
+            .get(&DataKey::Admin)
+            .ok_or(CoreError::Unauthorized)?;
+        if caller != admin && caller != employer {
+            return Err(CoreError::Unauthorized);
+        }
 
         let reg: Address = env
             .storage()
@@ -497,6 +506,7 @@ impl VeridaqCore {
     pub fn request_verification(
         env: Env,
         caller: Address,
+        employer: Address,
         institution_id: BytesN<32>,
         nullifier: BytesN<32>,
         claim_type: u32,
@@ -558,35 +568,21 @@ impl VeridaqCore {
             .get(&DataKey::XlmAsset)
             .ok_or(CoreError::NotFound)?;
         let fee_paid: i128;
-        let emp: Option<EmployerState> = env
+        let mut employer_state: EmployerState = env
             .storage()
             .persistent()
-            .get(&DataKey::Employer(caller.clone()));
-        if let Some(mut s) = emp {
-            if s.free_remaining > 0 {
-                s.free_remaining -= 1;
-                s.total += 1;
-                env.storage()
-                    .persistent()
-                    .set(&DataKey::Employer(caller.clone()), &s);
-                fee_paid = 0;
-            } else {
-                let cfg: FeeConfig = env
-                    .storage()
-                    .instance()
-                    .get(&DataKey::FeeCfg)
-                    .ok_or(CoreError::NotFound)?;
-                if cfg.verification_fee <= 0 {
-                    return Err(CoreError::InvalidAmount);
-                }
-                fee_paid = cfg.verification_fee;
-                token::TokenClient::new(&env, &xlm).transfer(
-                    &caller,
-                    env.current_contract_address(),
-                    &fee_paid,
-                );
-                Self::distribute(&env, &institution_id, fee_paid)?;
-            }
+            .get(&DataKey::Employer(employer.clone()))
+            .unwrap_or(EmployerState {
+                free_remaining: FREE_COUNT,
+                total: 0,
+            });
+        if employer_state.free_remaining > 0 {
+            employer_state.free_remaining -= 1;
+            employer_state.total += 1;
+            env.storage()
+                .persistent()
+                .set(&DataKey::Employer(employer.clone()), &employer_state);
+            fee_paid = 0;
         } else {
             let cfg: FeeConfig = env
                 .storage()
@@ -602,6 +598,10 @@ impl VeridaqCore {
                 env.current_contract_address(),
                 &fee_paid,
             );
+            employer_state.total += 1;
+            env.storage()
+                .persistent()
+                .set(&DataKey::Employer(employer.clone()), &employer_state);
             Self::distribute(&env, &institution_id, fee_paid)?;
         }
 
@@ -638,7 +638,7 @@ impl VeridaqCore {
             &DataKey::Verification(rid.clone()),
             &VerificationRequest {
                 id: rid,
-                employer: caller,
+                employer,
                 institution_id,
                 nullifier,
                 claim_type,
