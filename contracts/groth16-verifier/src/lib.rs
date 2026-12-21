@@ -220,11 +220,13 @@ impl Groth16Verifier {
         public_signal_bytes: Vec<BytesN<32>>,
     ) -> Result<bool, VerifierError> {
         bump_instance_ttl(&env);
+        let key = VkKey::Vk(vk_hash);
         let vk: VerificationKey = env
             .storage()
             .persistent()
-            .get(&VkKey::Vk(vk_hash))
+            .get(&key)
             .ok_or(VerifierError::MalformedVerifyingKey)?;
+        bump_persistent_ttl(&env, &key);
         if public_signal_bytes.len() + 1 != vk.ic.len() {
             return Err(VerifierError::PublicSignalCountMismatch);
         }
