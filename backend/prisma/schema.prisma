@@ -28,6 +28,7 @@ enum BatchStatus {
   PENDING
   PROCESSING
   CONFIRMED
+  SIMULATED
   FAILED
 }
 
