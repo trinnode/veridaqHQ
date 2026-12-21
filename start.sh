@@ -85,6 +85,7 @@ pnpm db:push
 
 log "Creating local demo accounts and sample configuration."
 pnpm db:seed
+pnpm db:sync-claim-mode
 
 log "Starting the backend and frontend."
 log "Frontend: http://localhost:3000"
