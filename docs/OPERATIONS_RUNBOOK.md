@@ -50,6 +50,7 @@ From the repository root:
 pnpm install --frozen-lockfile
 pnpm circuit:compile
 pnpm circuit:setup
+pnpm circuit:test
 ```
 
 The setup script downloads the configured powers-of-tau file, checks its SHA-256 checksum, verifies it with SnarkJS, creates a Groth16 proving key with a local contribution, and exports the verification key.
