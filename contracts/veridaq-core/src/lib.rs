@@ -23,6 +23,7 @@ pub enum CoreError {
     InsufficientFee = 9,
     ProofVerificationFailed = 10,
     NotFound = 11,
+    InvalidAmount = 12,
 }
 
 #[derive(Clone, Debug, Eq, PartialEq)]
@@ -172,12 +173,17 @@ impl VeridaqCore {
         }
         caller.require_auth();
 
-        let admin: Address = env
+        let reg: Address = env
             .storage()
             .instance()
-            .get(&DataKey::Admin)
-            .ok_or(CoreError::Unauthorized)?;
-        if caller != admin {
+            .get(&DataKey::InstReg)
+            .ok_or(CoreError::NotFound)?;
+        let authorized: bool = env.invoke_contract(
+            &reg,
+            &Symbol::new(&env, "is_authorized_wallet"),
+            (institution_id.clone(), caller.clone()).into_val(&env),
+        );
+        if !authorized {
             return Err(CoreError::Unauthorized);
         }
 
@@ -253,14 +259,6 @@ impl VeridaqCore {
         rsn: u32,
     ) -> Result<(), CoreError> {
         caller.require_auth();
-        let admin: Address = env
-            .storage()
-            .instance()
-            .get(&DataKey::Admin)
-            .ok_or(CoreError::Unauthorized)?;
-        if caller != admin {
-            return Err(CoreError::Unauthorized);
-        }
         if env
             .storage()
             .persistent()
@@ -273,6 +271,19 @@ impl VeridaqCore {
             .persistent()
             .get(&DataKey::Record(nullifier.clone()))
             .ok_or(CoreError::CredentialNotFound)?;
+        let reg: Address = env
+            .storage()
+            .instance()
+            .get(&DataKey::InstReg)
+            .ok_or(CoreError::NotFound)?;
+        let authorized: bool = env.invoke_contract(
+            &reg,
+            &Symbol::new(&env, "is_authorized_wallet"),
+            (cred.institution_id.clone(), caller.clone()).into_val(&env),
+        );
+        if !authorized {
+            return Err(CoreError::Unauthorized);
+        }
 
         env.storage().persistent().set(
             &DataKey::Revoked(nullifier.clone()),
@@ -334,6 +345,9 @@ impl VeridaqCore {
             .instance()
             .get(&DataKey::FeeCfg)
             .ok_or(CoreError::NotFound)?;
+        if fee <= 0 {
+            return Err(CoreError::InvalidAmount);
+        }
         c.verification_fee = fee;
         env.storage().instance().set(&DataKey::FeeCfg, &c);
         Ok(())
@@ -364,6 +378,9 @@ impl VeridaqCore {
         amt: i128,
     ) -> Result<(), CoreError> {
         caller.require_auth();
+        if amt <= 0 {
+            return Err(CoreError::InvalidAmount);
+        }
         let reg: Address = env
             .storage()
             .instance()
@@ -374,13 +391,13 @@ impl VeridaqCore {
             .instance()
             .get(&DataKey::XlmAsset)
             .ok_or(CoreError::NotFound)?;
-        let u: bool = env.invoke_contract(
+        let authorized: bool = env.invoke_contract(
             &reg,
-            &Symbol::new(&env, "is_active"),
-            (id.clone(),).into_val(&env),
+            &Symbol::new(&env, "is_authorized_wallet"),
+            (id.clone(), caller.clone()).into_val(&env),
         );
-        if !u {
-            return Err(CoreError::InstitutionNotActive);
+        if !authorized {
+            return Err(CoreError::Unauthorized);
         }
 
         let bal: i128 = env
@@ -398,7 +415,8 @@ impl VeridaqCore {
             env.storage().persistent().remove(&DataKey::InstBal(id));
         }
 
-        token::TokenClient::new(&env, &xlm).transfer(&caller, env.current_contract_address(), &amt);
+        let contract_address = env.current_contract_address();
+        token::TokenClient::new(&env, &xlm).transfer(&contract_address, &caller, &amt);
         Ok(())
     }
 
@@ -411,6 +429,9 @@ impl VeridaqCore {
         caller.require_auth();
         if caller != admin {
             return Err(CoreError::Unauthorized);
+        }
+        if amt <= 0 {
+            return Err(CoreError::InvalidAmount);
         }
         let bal: i128 = env
             .storage()
@@ -429,7 +450,8 @@ impl VeridaqCore {
             .instance()
             .set(&DataKey::AdminBal, &(bal - amt));
 
-        token::TokenClient::new(&env, &xlm).transfer(&caller, env.current_contract_address(), &amt);
+        let contract_address = env.current_contract_address();
+        token::TokenClient::new(&env, &xlm).transfer(&contract_address, &caller, &amt);
         Ok(())
     }
 
@@ -498,12 +520,24 @@ impl VeridaqCore {
             return Err(CoreError::InstitutionNotActive);
         }
 
-        if !env
+        let credential: CredentialRecord = env
             .storage()
             .persistent()
-            .has(&DataKey::Record(nullifier.clone()))
-        {
+            .get(&DataKey::Record(nullifier.clone()))
+            .ok_or(CoreError::CredentialNotFound)?;
+        if credential.institution_id != institution_id {
             return Err(CoreError::CredentialNotFound);
+        }
+        let mut expected_claim = [0u8; 32];
+        expected_claim[28..].copy_from_slice(&claim_type.to_be_bytes());
+        let mut expected_threshold = [0u8; 32];
+        expected_threshold[24..].copy_from_slice(&threshold.to_be_bytes());
+        if credential.commitment != sig_commitment
+            || credential.nullifier != sig_nullifier
+            || BytesN::from_array(&env, &expected_claim) != sig_claim_type
+            || BytesN::from_array(&env, &expected_threshold) != sig_threshold
+        {
+            return Err(CoreError::ProofVerificationFailed);
         }
         if env
             .storage()
@@ -537,6 +571,9 @@ impl VeridaqCore {
                     .instance()
                     .get(&DataKey::FeeCfg)
                     .ok_or(CoreError::NotFound)?;
+                if cfg.verification_fee <= 0 {
+                    return Err(CoreError::InvalidAmount);
+                }
                 fee_paid = cfg.verification_fee;
                 token::TokenClient::new(&env, &xlm).transfer(
                     &caller,
@@ -551,6 +588,9 @@ impl VeridaqCore {
                 .instance()
                 .get(&DataKey::FeeCfg)
                 .ok_or(CoreError::NotFound)?;
+            if cfg.verification_fee <= 0 {
+                return Err(CoreError::InvalidAmount);
+            }
             fee_paid = cfg.verification_fee;
             token::TokenClient::new(&env, &xlm).transfer(
                 &caller,
