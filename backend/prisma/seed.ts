@@ -17,6 +17,7 @@ import { encrypt } from "../src/utils/crypto.js"
 
 const prisma = new PrismaClient()
 const COST = 12
+const autoReviewType = process.env.USE_MOCK_BLOCKCHAIN === "true" ? "MANUAL" : "AUTO"
 
 async function main() {
   if (process.env.NODE_ENV === "production" && process.env.ALLOW_DEMO_SEED !== "true") {
@@ -86,35 +87,35 @@ async function main() {
         label: "Programme Completion",
         claimCode: 1,
         threshold: 0,
-        reviewType: "AUTO",
+        reviewType: autoReviewType,
       },
       {
         institutionId: inst.id,
         label: "Minimum Lower Second Class (2.2)",
         claimCode: 2,
         threshold: 0,
-        reviewType: "AUTO",
+        reviewType: autoReviewType,
       },
       {
         institutionId: inst.id,
         label: "Minimum Upper Second Class (2.1)",
         claimCode: 3,
         threshold: 0,
-        reviewType: "AUTO",
+        reviewType: autoReviewType,
       },
       {
         institutionId: inst.id,
         label: "First Class Honours",
         claimCode: 4,
         threshold: 0,
-        reviewType: "AUTO",
+        reviewType: autoReviewType,
       },
       {
         institutionId: inst.id,
         label: "CGPA above 3.50",
         claimCode: 5,
         threshold: 350,
-        reviewType: "AUTO",
+        reviewType: autoReviewType,
       },
       {
         institutionId: inst.id,
