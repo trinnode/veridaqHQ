@@ -88,8 +88,8 @@ fn test_register_batch() {
         &inst_id,
         &vec![&env, c],
         &vec![&env, n],
-        &2025u32,
-        &1u32,
+        &vec![&env, 2025u32],
+        &vec![&env, 1u32],
     );
     assert_eq!(count, 1);
     assert!(core.exists(&BytesN::from_array(&env, &[20u8; 32])));
@@ -106,8 +106,8 @@ fn test_verification_rejects_mismatched_credential_commitment() {
         &inst_id,
         &vec![&env, commitment],
         &vec![&env, nullifier.clone()],
-        &2025u32,
-        &1u32,
+        &vec![&env, 2025u32],
+        &vec![&env, 1u32],
     );
 
     let mut claim = [0u8; 32];
@@ -151,8 +151,8 @@ fn test_automatic_verification_rejects_manual_claim_six() {
         &inst_id,
         &vec![&env, commitment.clone()],
         &vec![&env, nullifier.clone()],
-        &2025u32,
-        &1u32,
+        &vec![&env, 2025u32],
+        &vec![&env, 1u32],
     );
 
     let mut claim = [0u8; 32];
@@ -205,8 +205,8 @@ fn test_non_institution_wallet_cannot_register_batch() {
         &inst_id,
         &vec![&env, commitment],
         &vec![&env, nullifier],
-        &2025u32,
-        &1u32,
+        &vec![&env, 2025u32],
+        &vec![&env, 1u32],
     );
     assert_eq!(result.err().unwrap().unwrap(), CoreError::Unauthorized);
 }
@@ -222,8 +222,8 @@ fn test_register_and_revoke() {
         &inst_id,
         &vec![&env, c],
         &vec![&env, n.clone()],
-        &2025u32,
-        &1u32,
+        &vec![&env, 2025u32],
+        &vec![&env, 1u32],
     );
     assert!(!core.is_revoked(&n));
     core.revoke(&admin, &n, &3u32);
@@ -273,7 +273,7 @@ fn test_revoke_reverts_not_found() {
 fn test_register_batch_reverts_empty() {
     let (env, core, admin, inst_id, _xlm) = setup();
     let empty = vec![&env];
-    let result = core.try_register_batch(&admin, &inst_id, &empty, &empty, &2025u32, &1u32);
+    let result = core.try_register_batch(&admin, &inst_id, &empty, &empty, &empty, &empty);
     assert_eq!(result.err().unwrap().unwrap(), CoreError::EmptyBatch);
 }
 
@@ -288,8 +288,8 @@ fn test_get_record() {
         &inst_id,
         &vec![&env, c.clone()],
         &vec![&env, n.clone()],
-        &2024u32,
-        &2u32,
+        &vec![&env, 2024u32],
+        &vec![&env, 2u32],
     );
 
     let record = core.get_record(&n);
